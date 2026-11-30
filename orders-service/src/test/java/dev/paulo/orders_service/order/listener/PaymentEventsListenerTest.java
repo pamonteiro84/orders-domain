@@ -7,7 +7,10 @@ import dev.paulo.orders_service.TestcontainersConfiguration;
 import dev.paulo.orders_service.inbox.repository.ProcessedEventRepository;
 import dev.paulo.orders_service.order.domain.Order;
 import dev.paulo.orders_service.order.domain.OrderStatus;
+import dev.paulo.orders_service.order.event.PaymentOrphanedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
+import dev.paulo.orders_service.outbox.domain.OutboxEvent;
+import dev.paulo.orders_service.outbox.repository.OutboxEventRepository;
 import dev.paulo.orders_service.user.domain.User;
 import dev.paulo.orders_service.user.repository.UserRepository;
 import java.time.Duration;
@@ -22,6 +25,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -45,6 +50,12 @@ class PaymentEventsListenerTest {
 
     @Autowired
     private ProcessedEventRepository processedEvents;
+
+    @Autowired
+    private OutboxEventRepository outbox;
+
+    @Autowired
+    private JsonMapper jsonMapper;
 
     @Test
     void on_paymentSucceeded_marksPendingOrderPaid() throws Exception {
@@ -85,17 +96,57 @@ class PaymentEventsListenerTest {
     }
 
     @Test
-    void on_paymentSucceededForCancelledOrder_keepsItCancelledAndKeepsConsuming() throws Exception {
+    void on_paymentSucceededForCancelledOrder_keepsItCancelledAndPublishesPaymentOrphaned() throws Exception {
         UUID cancelled = cancelledOrder();
-        UUID pending = pendingOrder();
+        UUID paymentId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
 
-        send(cancelled, succeeded(eventId, cancelled));
-        send(pending, succeeded(UUID.randomUUID(), pending));
+        send(cancelled, succeeded(eventId, cancelled, paymentId));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(eventId));
 
-        await().atMost(TIMEOUT).until(() -> statusOf(pending), status -> status == OrderStatus.PAID);
         assertThat(statusOf(cancelled)).isEqualTo(OrderStatus.CANCELLED);
-        assertThat(processedEvents.existsById(eventId)).isTrue();
+        List<OutboxEvent> orphaned = orphanedEventsFor(cancelled);
+        assertThat(orphaned).hasSize(1);
+        JsonNode payload = jsonMapper.readTree(orphaned.get(0).getPayload());
+        assertThat(payload.get("paymentId").asString()).isEqualTo(paymentId.toString());
+        assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("39.99");
+    }
+
+    @Test
+    void on_paymentSucceededForPaidOrder_keepsItPaidWithoutOrphan() throws Exception {
+        UUID paid = paidOrder();
+        UUID eventId = UUID.randomUUID();
+
+        send(paid, succeeded(eventId, paid));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(eventId));
+
+        assertThat(statusOf(paid)).isEqualTo(OrderStatus.PAID);
+        assertThat(orphanedEventsFor(paid)).isEmpty();
+    }
+
+    @Test
+    void on_paymentSucceededForUnknownOrder_isRecordedAndIgnored() throws Exception {
+        UUID unknown = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+
+        send(unknown, succeeded(eventId, unknown));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(eventId));
+
+        assertThat(orders.findById(unknown)).isEmpty();
+        assertThat(orphanedEventsFor(unknown)).isEmpty();
+    }
+
+    @Test
+    void on_unknownType_isRecordedAndIgnored() throws Exception {
+        UUID orderId = pendingOrder();
+        UUID eventId = UUID.randomUUID();
+
+        send(orderId, """
+                {"eventId": "%s", "type": "payment.unknown.v1", "orderId": "%s"}
+                """.formatted(eventId, orderId));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(eventId));
+
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PENDING);
     }
 
     @Test
@@ -140,16 +191,33 @@ class PaymentEventsListenerTest {
         return orders.save(order).getId();
     }
 
+    private UUID paidOrder() {
+        Order order = new Order(newCustomer());
+        order.markPaid();
+        return orders.save(order).getId();
+    }
+
+    private List<OutboxEvent> orphanedEventsFor(UUID orderId) {
+        return outbox.findAll().stream()
+                .filter(event -> event.getAggregateId().equals(orderId))
+                .filter(event -> event.getType().equals(PaymentOrphanedEvent.TYPE))
+                .toList();
+    }
+
     private UUID newCustomer() {
         return users.save(new User("cliente-" + UUID.randomUUID() + "@x.pt", "hash"))
                 .getId();
     }
 
     private String succeeded(UUID eventId, UUID orderId) {
+        return succeeded(eventId, orderId, UUID.randomUUID());
+    }
+
+    private String succeeded(UUID eventId, UUID orderId, UUID paymentId) {
         return """
                 {"eventId": "%s", "type": "payment.succeeded.v1", "occurredAt": "2026-11-17T10:00:00Z",
                  "paymentId": "%s", "orderId": "%s", "customerId": "%s", "amount": 39.99}
-                """.formatted(eventId, UUID.randomUUID(), orderId, UUID.randomUUID());
+                """.formatted(eventId, paymentId, orderId, UUID.randomUUID());
     }
 
     private String withoutOrderId(UUID eventId) {

@@ -1,8 +1,8 @@
 package dev.paulo.orders_service.order.listener;
 
+import dev.paulo.orders_service.common.event.EventPublisher;
 import dev.paulo.orders_service.inbox.repository.ProcessedEventRepository;
-import dev.paulo.orders_service.order.domain.Order;
-import dev.paulo.orders_service.order.domain.OrderStatus;
+import dev.paulo.orders_service.order.event.PaymentOrphanedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
 import java.util.UUID;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -20,12 +20,17 @@ public class PaymentEventsListener {
 
     private final OrderRepository orders;
     private final ProcessedEventRepository processedEvents;
+    private final EventPublisher events;
     private final JsonMapper jsonMapper;
 
     public PaymentEventsListener(
-            OrderRepository orders, ProcessedEventRepository processedEvents, JsonMapper jsonMapper) {
+            OrderRepository orders,
+            ProcessedEventRepository processedEvents,
+            EventPublisher events,
+            JsonMapper jsonMapper) {
         this.orders = orders;
         this.processedEvents = processedEvents;
+        this.events = events;
         this.jsonMapper = jsonMapper;
     }
 
@@ -47,8 +52,16 @@ public class PaymentEventsListener {
     }
 
     private void applySucceeded(JsonNode event) {
-        orders.findById(UUID.fromString(event.get("orderId").asString()))
-                .filter(order -> order.getStatus() == OrderStatus.PENDING)
-                .ifPresent(Order::markPaid);
+        orders.findById(UUID.fromString(event.get("orderId").asString())).ifPresent(order -> {
+            switch (order.getStatus()) {
+                case PENDING -> order.markPaid();
+                case CANCELLED ->
+                    events.publish(PaymentOrphanedEvent.from(
+                            order,
+                            UUID.fromString(event.get("paymentId").asString()),
+                            event.get("amount").decimalValue()));
+                case PAID -> {}
+            }
+        });
     }
 }
