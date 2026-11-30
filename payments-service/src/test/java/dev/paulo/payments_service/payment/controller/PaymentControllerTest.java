@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -21,6 +22,10 @@ import dev.paulo.payments_service.inbox.repository.ProcessedEventRepository;
 import dev.paulo.payments_service.order_view.domain.OrderView;
 import dev.paulo.payments_service.order_view.domain.OrderViewStatus;
 import dev.paulo.payments_service.order_view.repository.OrderViewRepository;
+import dev.paulo.payments_service.outbox.domain.OutboxEvent;
+import dev.paulo.payments_service.outbox.repository.OutboxEventRepository;
+import dev.paulo.payments_service.payment.domain.PaymentStatus;
+import dev.paulo.payments_service.payment.event.PaymentFailedEvent;
 import dev.paulo.payments_service.payment.provider.PaymentProvider;
 import dev.paulo.payments_service.payment.repository.PaymentRepository;
 import java.math.BigDecimal;
@@ -76,6 +81,9 @@ class PaymentControllerTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private OutboxEventRepository outbox;
+
     @MockitoSpyBean
     private StringRedisTemplate redis;
 
@@ -126,6 +134,28 @@ class PaymentControllerTest {
         assertThat(paymentsOf(order)).isZero();
         verify(provider, never()).charge(eq(order), any(), any());
         assertThat(redis.hasKey(redisKey(customer, "k1"))).isFalse();
+    }
+
+    @Test
+    void pay_providerDeclines_returns201FailedPublishesFailedAndAllowsRetry() throws Exception {
+        UUID order = pendingOrder(customer);
+        doReturn(PaymentStatus.FAILED).doCallRealMethod().when(provider).charge(eq(order), any(), any());
+
+        pay(customer, "k1", order)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("FAILED"));
+
+        assertThat(orderViews.findById(order).orElseThrow().getStatus()).isEqualTo(OrderViewStatus.PENDING);
+        assertThat(outbox.findAll().stream()
+                        .filter(event -> event.getAggregateId().equals(order))
+                        .map(OutboxEvent::getType))
+                .containsExactly(PaymentFailedEvent.TYPE);
+
+        pay(customer, "k2", order)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+
+        assertThat(paymentsOf(order)).isEqualTo(2);
     }
 
     @Test

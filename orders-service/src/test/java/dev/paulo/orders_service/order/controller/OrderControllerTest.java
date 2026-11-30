@@ -3,6 +3,8 @@ package dev.paulo.orders_service.order.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.paulo.orders_service.TestcontainersConfiguration;
+import dev.paulo.orders_service.common.event.EventPublisher;
 import dev.paulo.orders_service.order.event.OrderCancelledEvent;
 import dev.paulo.orders_service.order.event.OrderCreatedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
@@ -18,14 +21,22 @@ import dev.paulo.orders_service.outbox.domain.OutboxEvent;
 import dev.paulo.orders_service.outbox.repository.OutboxEventRepository;
 import dev.paulo.orders_service.user.domain.User;
 import dev.paulo.orders_service.user.repository.UserRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -57,6 +68,9 @@ class OrderControllerTest {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @MockitoSpyBean
+    private EventPublisher events;
 
     @Test
     void createOrder_returns201WithLocationAndServerCalculatedTotal() throws Exception {
@@ -315,6 +329,37 @@ class OrderControllerTest {
         assertThat(payload.get("customerId").asString()).isEqualTo(customer);
         assertThat(payload.get("eventId").asString()).isNotBlank();
         assertThat(payload.get("occurredAt").isString()).isTrue();
+    }
+
+    @Test
+    void cancelOrder_concurrentRequests_oneSucceedsOtherGets409AndOneEvent() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        CountDownLatch bothRead = new CountDownLatch(2);
+        doAnswer(invocation -> {
+                    bothRead.countDown();
+                    bothRead.await(5, TimeUnit.SECONDS);
+                    return invocation.callRealMethod();
+                })
+                .when(events)
+                .publish(any(OrderCancelledEvent.class));
+
+        List<Integer> statuses = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Callable<Integer> cancel =
+                    () -> mockMvc.perform(post("/orders/" + id + "/cancel").with(as(customer)))
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+            for (Future<Integer> result : executor.invokeAll(List.of(cancel, cancel))) {
+                statuses.add(result.get());
+            }
+        }
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(outboxEventsFor(UUID.fromString(id)).stream()
+                        .filter(event -> event.getType().equals(OrderCancelledEvent.TYPE)))
+                .hasSize(1);
     }
 
     @Test

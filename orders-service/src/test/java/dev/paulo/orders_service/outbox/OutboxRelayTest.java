@@ -2,6 +2,12 @@ package dev.paulo.orders_service.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -27,7 +34,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -64,6 +74,9 @@ class OutboxRelayTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @MockitoSpyBean
+    private KafkaTemplate<?, ?> kafka;
+
     @Test
     void publishPending_sendsEventToOrdersTopicKeyedByOrderIdAndMarksItPublished() throws Exception {
         UUID orderId = createOrder();
@@ -78,6 +91,25 @@ class OutboxRelayTest {
         JsonNode payload = jsonMapper.readTree(message.value());
         assertThat(payload.get("type").asString()).isEqualTo(OrderCreatedEvent.TYPE);
         assertThat(payload.get("orderId").asString()).isEqualTo(orderId.toString());
+    }
+
+    @Test
+    void publishPending_kafkaDown_keepsEventPendingAndSendsItLater() throws Exception {
+        doReturn(CompletableFuture.failedFuture(new KafkaException("kafka down")))
+                .when(kafka())
+                .send(eq(TOPIC), anyString(), anyString());
+
+        UUID orderId = createOrder();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> verify(kafka(), atLeast(2)).send(eq(TOPIC), eq(orderId.toString()), anyString()));
+        assertThat(outboxEventsFor(orderId).get(0).getPublishedAt()).isEmpty();
+
+        reset(kafka);
+
+        awaitPublished(orderId);
+        assertThat(readFromOrdersTopic(orderId.toString()).value())
+                .isEqualTo(outboxEventsFor(orderId).get(0).getPayload());
     }
 
     @Test
@@ -159,6 +191,11 @@ class OutboxRelayTest {
     private String newCustomer() {
         User user = users.save(new User("cliente-" + UUID.randomUUID() + "@x.pt", "hash"));
         return user.getId().toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private KafkaTemplate<String, String> kafka() {
+        return (KafkaTemplate<String, String>) kafka;
     }
 
     private RequestPostProcessor as(String customerId) {
