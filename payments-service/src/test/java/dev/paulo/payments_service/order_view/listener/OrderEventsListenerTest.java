@@ -8,6 +8,9 @@ import dev.paulo.payments_service.inbox.repository.ProcessedEventRepository;
 import dev.paulo.payments_service.order_view.domain.OrderView;
 import dev.paulo.payments_service.order_view.domain.OrderViewStatus;
 import dev.paulo.payments_service.order_view.repository.OrderViewRepository;
+import dev.paulo.payments_service.payment.domain.Payment;
+import dev.paulo.payments_service.payment.domain.PaymentStatus;
+import dev.paulo.payments_service.payment.repository.PaymentRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -43,6 +46,9 @@ class OrderEventsListenerTest {
     @Autowired
     private ProcessedEventRepository processedEvents;
 
+    @Autowired
+    private PaymentRepository payments;
+
     private final UUID orderId = UUID.randomUUID();
     private final UUID customerId = UUID.randomUUID();
 
@@ -76,6 +82,47 @@ class OrderEventsListenerTest {
         await().atMost(TIMEOUT).until(() -> processedEvents.existsById(cancelledId));
 
         assertThat(currentStatus()).isEqualTo(OrderViewStatus.PAID);
+    }
+
+    @Test
+    void on_paymentOrphaned_cancelsViewAndMarksPaymentRefundNeeded() throws Exception {
+        orderViews.save(new OrderView(orderId, customerId, new BigDecimal("39.99"), OrderViewStatus.PAID));
+        Payment payment =
+                payments.save(new Payment(orderId, customerId, new BigDecimal("39.99"), PaymentStatus.SUCCEEDED));
+        UUID orphanedId = UUID.randomUUID();
+
+        send(orphaned(orphanedId, payment.getId()));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(orphanedId));
+
+        assertThat(currentStatus()).isEqualTo(OrderViewStatus.CANCELLED);
+        Payment updated = payments.findById(payment.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(PaymentStatus.REFUND_NEEDED);
+        assertThat(updated.getUpdatedAt()).isAfter(updated.getCreatedAt());
+    }
+
+    @Test
+    void on_paymentOrphanedForFailedPayment_keepsItFailedAndKeepsConsuming() throws Exception {
+        orderViews.save(new OrderView(orderId, customerId, new BigDecimal("39.99"), OrderViewStatus.PENDING));
+        Payment payment =
+                payments.save(new Payment(orderId, customerId, new BigDecimal("39.99"), PaymentStatus.FAILED));
+        UUID orphanedId = UUID.randomUUID();
+
+        send(orphaned(orphanedId, payment.getId()));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(orphanedId));
+
+        assertThat(payments.findById(payment.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(currentStatus()).isEqualTo(OrderViewStatus.PENDING);
+    }
+
+    @Test
+    void on_paymentOrphanedForUnknownPayment_isRecordedAndIgnored() throws Exception {
+        orderViews.save(new OrderView(orderId, customerId, new BigDecimal("39.99"), OrderViewStatus.PAID));
+        UUID orphanedId = UUID.randomUUID();
+
+        send(orphaned(orphanedId, UUID.randomUUID()));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(orphanedId));
+
+        assertThat(currentStatus()).isEqualTo(OrderViewStatus.CANCELLED);
     }
 
     @Test
@@ -143,6 +190,13 @@ class OrderEventsListenerTest {
                 {"eventId": "%s", "type": "order.cancelled.v1", "occurredAt": "2026-11-12T10:05:00Z",
                  "orderId": "%s", "customerId": "%s"}
                 """.formatted(eventId, orderId, customerId);
+    }
+
+    private String orphaned(UUID eventId, UUID paymentId) {
+        return """
+                {"eventId": "%s", "type": "payment.orphaned.v1", "occurredAt": "2026-11-30T10:00:00Z",
+                 "orderId": "%s", "paymentId": "%s", "customerId": "%s", "amount": 39.99}
+                """.formatted(eventId, orderId, paymentId, customerId);
     }
 
     private String withoutOrderId(UUID eventId) {

@@ -37,6 +37,24 @@ class OrderViewTest {
     }
 
     @Test
+    void cancelOrphaned_paidOrder_becomesCancelled() {
+        OrderView order = orderIn(OrderViewStatus.PAID);
+
+        order.cancelOrphaned();
+
+        assertThat(order.getStatus()).isEqualTo(OrderViewStatus.CANCELLED);
+    }
+
+    @Test
+    void cancelOrphaned_pendingOrder_staysPending() {
+        OrderView order = orderIn(OrderViewStatus.PENDING);
+
+        order.cancelOrphaned();
+
+        assertThat(order.getStatus()).isEqualTo(OrderViewStatus.PENDING);
+    }
+
+    @Test
     void markPaid_pendingOrder_becomesPaid() {
         OrderView order = orderIn(OrderViewStatus.PENDING);
 

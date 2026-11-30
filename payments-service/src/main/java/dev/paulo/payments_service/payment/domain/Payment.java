@@ -33,6 +33,9 @@ public class Payment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     protected Payment() {}
 
     public Payment(UUID orderId, UUID customerId, BigDecimal amount, PaymentStatus status) {
@@ -42,6 +45,7 @@ public class Payment {
         this.amount = amount;
         this.status = status;
         this.createdAt = Instant.now();
+        this.updatedAt = createdAt;
     }
 
     public UUID getId() {
@@ -66,5 +70,17 @@ public class Payment {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void markRefundNeeded() {
+        if (status != PaymentStatus.SUCCEEDED) {
+            throw new IllegalStateException("Payment " + id + " cannot need a refund in status " + status);
+        }
+        status = PaymentStatus.REFUND_NEEDED;
+        updatedAt = Instant.now();
     }
 }

@@ -59,6 +59,12 @@ public class OrderView {
         }
     }
 
+    public void cancelOrphaned() {
+        if (this.status == OrderViewStatus.PAID) {
+            status = OrderViewStatus.CANCELLED;
+        }
+    }
+
     public void markPaid() {
 
         if (this.status != OrderViewStatus.PENDING) {
