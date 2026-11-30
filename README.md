@@ -167,7 +167,8 @@ A successful payment reaches `orders-service` as a `payment.succeeded` event, an
 
 `payments-service` reads orders from its own `orders_view` table, filled by the `order.created` and
 `order.cancelled` events. A new order reaches it a moment after it is created; paying before that
-returns `404`, and paying a cancelled order returns `409`.
+returns `404`, and paying a cancelled order returns `409`. If the payment wins that race, the order
+stays `CANCELLED` and the payment becomes `REFUND_NEEDED`.
 
 `Idempotency-Key` is required (up to 255 characters) and is chosen by the client, once per payment
 attempt. It is scoped to the customer in the token:
