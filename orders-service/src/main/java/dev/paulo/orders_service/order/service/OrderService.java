@@ -2,6 +2,7 @@ package dev.paulo.orders_service.order.service;
 
 import dev.paulo.orders_service.common.PageResponse;
 import dev.paulo.orders_service.common.event.EventPublisher;
+import dev.paulo.orders_service.order.cache.OrderCache;
 import dev.paulo.orders_service.order.domain.Order;
 import dev.paulo.orders_service.order.dto.CreateOrderRequest;
 import dev.paulo.orders_service.order.dto.OrderResponse;
@@ -29,13 +30,15 @@ public class OrderService {
     private final OrderRepository orders;
     private final ProductRepository products;
     private final EventPublisher events;
+    public final OrderCache cache;
 
     private static final int MAX_PAGE_SIZE = 100;
 
-    public OrderService(OrderRepository orders, ProductRepository products, EventPublisher events) {
+    public OrderService(OrderRepository orders, ProductRepository products, EventPublisher events, OrderCache cache) {
         this.orders = orders;
         this.products = products;
         this.events = events;
+        this.cache = cache;
     }
 
     @Transactional
@@ -64,9 +67,15 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse get(UUID customerId, UUID id) {
-        return orders.findWithItemsByIdAndCustomerId(id, customerId)
-                .map(OrderResponse::from)
-                .orElseThrow(() -> new OrderNotFoundException(id));
+        return cache.get(id)
+                .filter(order -> order.customerId().equals(customerId))
+                .orElseGet(() -> {
+                    OrderResponse order = orders.findWithItemsByIdAndCustomerId(id, customerId)
+                            .map(OrderResponse::from)
+                            .orElseThrow(() -> new OrderNotFoundException(id));
+                    cache.put(order);
+                    return order;
+                });
     }
 
     @Transactional(readOnly = true)

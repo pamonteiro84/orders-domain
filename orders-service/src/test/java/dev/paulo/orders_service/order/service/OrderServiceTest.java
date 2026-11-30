@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.paulo.orders_service.common.event.EventPublisher;
+import dev.paulo.orders_service.order.cache.OrderCache;
 import dev.paulo.orders_service.order.domain.Order;
 import dev.paulo.orders_service.order.domain.OrderStatus;
 import dev.paulo.orders_service.order.dto.CreateOrderRequest;
@@ -48,6 +49,9 @@ class OrderServiceTest {
 
     @Mock
     EventPublisher events;
+
+    @Mock
+    OrderCache cache;
 
     @InjectMocks
     OrderService service;
@@ -92,7 +96,7 @@ class OrderServiceTest {
     }
 
     @Test
-    void get_returnsOrderWithItems() {
+    void get_cacheMiss_readsDatabaseAndCachesOrder() {
         UUID customer = UUID.randomUUID();
         Order order = new Order(customer);
         order.addItem(UUID.randomUUID(), 2, new BigDecimal("39.99"));
@@ -103,6 +107,31 @@ class OrderServiceTest {
         assertThat(response.id()).isEqualTo(order.getId());
         assertThat(response.items()).hasSize(1);
         assertThat(response.totalAmount()).isEqualByComparingTo("79.98");
+        verify(cache).put(response);
+    }
+
+    @Test
+    void get_cacheHit_returnsCachedOrderWithoutQueryingDatabase() {
+        UUID customer = UUID.randomUUID();
+        OrderResponse cached = OrderResponse.from(new Order(customer));
+        when(cache.get(cached.id())).thenReturn(Optional.of(cached));
+
+        OrderResponse response = service.get(customer, cached.id());
+
+        assertThat(response).isEqualTo(cached);
+        verify(orders, never()).findWithItemsByIdAndCustomerId(any(), any());
+    }
+
+    @Test
+    void get_cachedOrderOfAnotherCustomer_readsDatabaseAndThrowsNotFound() {
+        UUID owner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        OrderResponse cached = OrderResponse.from(new Order(owner));
+        when(cache.get(cached.id())).thenReturn(Optional.of(cached));
+        when(orders.findWithItemsByIdAndCustomerId(cached.id(), other)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(other, cached.id())).isInstanceOf(OrderNotFoundException.class);
+        verify(cache, never()).put(any());
     }
 
     @Test
@@ -112,6 +141,7 @@ class OrderServiceTest {
         when(orders.findWithItemsByIdAndCustomerId(unknown, customer)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(customer, unknown)).isInstanceOf(OrderNotFoundException.class);
+        verify(cache, never()).put(any());
     }
 
     @Test

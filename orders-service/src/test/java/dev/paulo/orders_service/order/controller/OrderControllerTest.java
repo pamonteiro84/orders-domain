@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -71,6 +72,9 @@ class OrderControllerTest {
 
     @MockitoSpyBean
     private EventPublisher events;
+
+    @Autowired
+    private StringRedisTemplate redis;
 
     @Test
     void createOrder_returns201WithLocationAndServerCalculatedTotal() throws Exception {
@@ -226,6 +230,16 @@ class OrderControllerTest {
         mockMvc.perform(get("/orders/" + id).with(as(newCustomer())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Order not found"));
+    }
+
+    @Test
+    void getOrder_cachesOrderInRedis() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+
+        mockMvc.perform(get("/orders/" + id).with(as(customer))).andExpect(status().isOk());
+
+        assertThat(redis.hasKey("order:" + id)).isTrue();
     }
 
     @Test
