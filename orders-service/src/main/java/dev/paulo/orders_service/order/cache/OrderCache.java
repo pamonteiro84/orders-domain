@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
@@ -41,6 +43,23 @@ public class OrderCache {
         } catch (DataAccessException ex) {
             LOG.warn("Could not cache order {}", order.id(), ex);
         }
+    }
+
+    public void evict(UUID orderId) {
+        try {
+            redis.delete(key(orderId));
+        } catch (DataAccessException ex) {
+            LOG.warn("Could not evict order {}", orderId, ex);
+        }
+    }
+
+    public void evictAfterCommit(UUID orderId) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evict(orderId);
+            }
+        });
     }
 
     private String key(UUID orderId) {

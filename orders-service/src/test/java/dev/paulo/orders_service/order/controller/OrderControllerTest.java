@@ -243,6 +243,20 @@ class OrderControllerTest {
     }
 
     @Test
+    void getOrder_afterCancel_returnsCancelledInsteadOfCachedPending() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        mockMvc.perform(get("/orders/" + id).with(as(customer)))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        mockMvc.perform(post("/orders/" + id + "/cancel").with(as(customer))).andExpect(status().isOk());
+
+        mockMvc.perform(get("/orders/" + id).with(as(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
     void listOrders_returnsCustomerOrdersNewestFirstWithPageMetadata() throws Exception {
         String customer = newCustomer();
         String first = createOrderFor(customer);

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.JsonNode;
@@ -57,6 +58,9 @@ class PaymentEventsListenerTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @Autowired
+    private StringRedisTemplate redis;
+
     @Test
     void on_paymentSucceeded_marksPendingOrderPaid() throws Exception {
         UUID orderId = pendingOrder();
@@ -66,6 +70,17 @@ class PaymentEventsListenerTest {
 
         await().atMost(TIMEOUT).until(() -> statusOf(orderId), status -> status == OrderStatus.PAID);
         assertThat(processedEvents.existsById(eventId)).isTrue();
+    }
+
+    @Test
+    void on_paymentSucceeded_evictsCachedOrder() throws Exception {
+        UUID orderId = pendingOrder();
+        redis.opsForValue().set("order:" + orderId, "stale");
+
+        send(orderId, succeeded(UUID.randomUUID(), orderId));
+
+        await().atMost(TIMEOUT).until(() -> !redis.hasKey("order:" + orderId));
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
     }
 
     @Test

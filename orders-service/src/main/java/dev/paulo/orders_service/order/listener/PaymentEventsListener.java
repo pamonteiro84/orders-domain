@@ -2,6 +2,7 @@ package dev.paulo.orders_service.order.listener;
 
 import dev.paulo.orders_service.common.event.EventPublisher;
 import dev.paulo.orders_service.inbox.repository.ProcessedEventRepository;
+import dev.paulo.orders_service.order.cache.OrderCache;
 import dev.paulo.orders_service.order.event.PaymentOrphanedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
 import java.util.UUID;
@@ -22,16 +23,19 @@ public class PaymentEventsListener {
     private final ProcessedEventRepository processedEvents;
     private final EventPublisher events;
     private final JsonMapper jsonMapper;
+    private final OrderCache cache;
 
     public PaymentEventsListener(
             OrderRepository orders,
             ProcessedEventRepository processedEvents,
             EventPublisher events,
-            JsonMapper jsonMapper) {
+            JsonMapper jsonMapper,
+            OrderCache cache) {
         this.orders = orders;
         this.processedEvents = processedEvents;
         this.events = events;
         this.jsonMapper = jsonMapper;
+        this.cache = cache;
     }
 
     @KafkaListener(topics = TOPIC)
@@ -54,7 +58,10 @@ public class PaymentEventsListener {
     private void applySucceeded(JsonNode event) {
         orders.findById(UUID.fromString(event.get("orderId").asString())).ifPresent(order -> {
             switch (order.getStatus()) {
-                case PENDING -> order.markPaid();
+                case PENDING -> {
+                    order.markPaid();
+                    cache.evictAfterCommit(order.getId());
+                }
                 case CANCELLED ->
                     events.publish(PaymentOrphanedEvent.from(
                             order,

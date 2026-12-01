@@ -30,7 +30,7 @@ public class OrderService {
     private final OrderRepository orders;
     private final ProductRepository products;
     private final EventPublisher events;
-    public final OrderCache cache;
+    private final OrderCache cache;
 
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -91,7 +91,7 @@ public class OrderService {
                 orders.findWithItemsByIdAndCustomerId(id, customerId).orElseThrow(() -> new OrderNotFoundException(id));
 
         order.cancel();
-
+        cache.evictAfterCommit(id);
         events.publish(OrderCancelledEvent.from(order));
         return OrderResponse.from(order);
     }
