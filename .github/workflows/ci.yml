@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  build:
+  orders-service:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -19,11 +19,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build
-        run: ./gradlew assemble
+      - name: Build, lint and test
+        run: ./gradlew :orders-service:build
 
-      - name: Lint & format
-        run: ./gradlew spotlessCheck checkstyleMain checkstyleTest
+  payments-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Test
-        run: ./gradlew test
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build, lint and test
+        run: ./gradlew :payments-service:build
