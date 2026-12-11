@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: "Writes tests in orders-service following the project's conventions (domain without Spring, service with Mockito, controller with MockMvc and Testcontainers). Use only when the user explicitly asks to write or create tests (for example 'escreve testes', 'cria os testes') or requests /write-tests."
+description: "Writes tests in orders-service or payments-service following the project's conventions (domain without Spring, service with Mockito, controller with MockMvc and Testcontainers). Use only when the user explicitly asks to write or create tests (for example 'escreve testes', 'cria os testes') or requests /write-tests."
 ---
 
 # Write tests
@@ -17,8 +17,10 @@ fakes or configuration on their own: those are covered by the integration tests 
 them. A DB rule, such as a unique index, is proved through the endpoint that triggers it.
 
 Start at the lowest level that can prove the behaviour. If the user names no level, start with unit
-tests. Paths are relative to `orders-service/src/test/java/dev/paulo/orders_service/`, and `<module>`
-is `order`, `product` or the module under test.
+tests. Paths are relative to `<service>/src/test/java/dev/paulo/<service_package>/`, where
+`<service>` is `orders-service` or `payments-service` and `<service_package>` is `orders_service` or
+`payments_service`. `<module>` is the module under test: `order`, `product` or `user` in
+orders-service, `payment` or `order_view` in payments-service.
 
 - **Domain rule** (such as `Order.cancel()`): `<module>/domain/<Class>Test.java`. No Spring and no
   mocks, just `new Order(...)`.
@@ -60,16 +62,18 @@ In the reply, list the cases you covered and any you left out, with the reason.
   distinguishes `119.88` from `119.880`.
 - **Exceptions:** besides the type, check that the state did not change after the exception was
   thrown.
-- **Data:** use products from the `V1` seed (`ADAGIO` costs 39.99, `FRAPPE` costs 39.90). Ids that do
-  not exist end in `999`.
+- **Data:** in orders-service, use products from the `V1` seed (`ADAGIO` costs 39.99, `FRAPPE` costs
+  39.90). Ids that do not exist end in `999`.
 - **Isolation:** integration tests share the database and do not clean it. When the result depends on
   other rows, as in a listing, use a customer from `UUID.randomUUID()`.
-- **Creating data:** in integration tests, create orders through the API, with the `createOrderFor`
-  helper.
+- **Creating data:** in orders-service integration tests, create orders through the API, with the
+  `createOrderFor` helper. In payments-service, the `orders_view` rows come from fixtures or from
+  `order.created` events, as the existing tests do, and requests use the `as(UUID)` helper of
+  `PaymentControllerTest`.
 
 ## After writing
 
-1. Run the test class with `./gradlew :orders-service:test --tests '*ClassName'`. Integration tests
+1. Run the test class with `./gradlew :<service>:test --tests '*ClassName'`. Integration tests
    need Docker, so use `make test` if they fail because the environment is missing.
 2. Check the results for how many tests actually ran, rather than trusting the exit code alone. A
    filter that matches nothing is not a pass.
