@@ -16,7 +16,7 @@ elif ! grep -qxF "$section" "$log"; then
 fi
 
 {
-  printf '\n- %s — %s\n' "$(date '+%Y-%m-%d %H:%M')" "$(git diff --shortstat HEAD | sed 's/^ *//')"
+  printf '\n- %s\n' "$(git diff --shortstat HEAD | sed 's/^ *//')"
   git diff --stat HEAD | sed 's/^/    /'
 } >> "$log"
 

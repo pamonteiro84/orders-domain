@@ -1,6 +1,6 @@
 ---
 name: log-session
-description: "Records the current session in .claude/session-log.md: date, plan task, files changed, agent mistakes or corrections by the user, and what is left to do. Use at the end of a task that changed files, when the user asks to log the session (for example 'regista a sessão'), or requests /log-session."
+description: "Records the current session in .claude/session-log.md: plan task, files changed, agent mistakes or corrections by the user, and what is left to do. Use at the end of a task that changed files, when the user asks to log the session (for example 'regista a sessão'), or requests /log-session."
 ---
 
 # Log session
@@ -20,7 +20,7 @@ first, so the next session and the user can pick up from it.
    8 lines in total:
 
    ```
-   ## YYYY-MM-DD — <task>
+   ## <task>
    - Feito: <what was done, in one or two sentences>
    - Ficheiros: <paths>
    - Erros do agente / correções do Paulo: <what went wrong and who caught it, or "nenhum">
