@@ -246,6 +246,18 @@ class OrderControllerTest {
     }
 
     @Test
+    void getOrder_ofAnotherCustomerWhenCached_returns404() throws Exception {
+        String owner = newCustomer();
+        String id = createOrderFor(owner);
+        mockMvc.perform(get("/orders/" + id).with(as(owner))).andExpect(status().isOk());
+        assertThat(redis.hasKey("order:" + id)).isTrue();
+
+        mockMvc.perform(get("/orders/" + id).with(as(newCustomer())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Order not found"));
+    }
+
+    @Test
     void getOrder_cachesOrderInRedis() throws Exception {
         String customer = newCustomer();
         String id = createOrderFor(customer);
