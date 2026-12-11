@@ -11,6 +11,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
@@ -33,6 +34,9 @@ public class OrderCache {
             return Optional.ofNullable(value).map(cached -> json.readValue(cached, OrderResponse.class));
         } catch (DataAccessException ex) {
             LOG.warn("Redis unavailable, reading order {} from the database", orderId, ex);
+            return Optional.empty();
+        } catch (JacksonException ex) {
+            LOG.warn("Unreadable cache entry for order {}, reading from the database", orderId, ex);
             return Optional.empty();
         }
     }

@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,8 +15,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.github.dockerjava.api.DockerClient;
 import dev.paulo.orders_service.TestcontainersConfiguration;
 import dev.paulo.orders_service.common.event.EventPublisher;
+import dev.paulo.orders_service.order.domain.OrderStatus;
 import dev.paulo.orders_service.order.event.OrderCancelledEvent;
 import dev.paulo.orders_service.order.event.OrderCreatedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
@@ -21,6 +26,7 @@ import dev.paulo.orders_service.outbox.domain.OutboxEvent;
 import dev.paulo.orders_service.outbox.repository.OutboxEventRepository;
 import dev.paulo.orders_service.user.domain.User;
 import dev.paulo.orders_service.user.repository.UserRepository;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -32,15 +38,18 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -73,8 +82,12 @@ class OrderControllerTest {
     @MockitoSpyBean
     private EventPublisher events;
 
-    @Autowired
+    @MockitoSpyBean
     private StringRedisTemplate redis;
+
+    @Autowired
+    @Qualifier("redisContainer")
+    private GenericContainer<?> redisContainer;
 
     @Test
     void createOrder_returns201WithLocationAndServerCalculatedTotal() throws Exception {
@@ -257,12 +270,71 @@ class OrderControllerTest {
     }
 
     @Test
+    void getOrder_withRedisDown_returns200FromDatabase() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        doThrow(new QueryTimeoutException("redis down")).when(redis).opsForValue();
+
+        mockMvc.perform(get("/orders/" + id).with(as(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void getOrder_withRedisContainerPaused_returns200FromDatabase() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        DockerClient docker = redisContainer.getDockerClient();
+        docker.pauseContainerCmd(redisContainer.getContainerId()).exec();
+        try {
+            long start = System.nanoTime();
+            mockMvc.perform(get("/orders/" + id).with(as(customer)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(id))
+                    .andExpect(jsonPath("$.status").value("PENDING"));
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        } finally {
+            docker.unpauseContainerCmd(redisContainer.getContainerId()).exec();
+        }
+    }
+
+    @Test
+    void getOrder_withCorruptCacheEntry_returns200FromDatabaseAndRewritesEntry() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        redis.opsForValue().set("order:" + id, "lixo");
+
+        mockMvc.perform(get("/orders/" + id).with(as(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        assertThat(redis.opsForValue().get("order:" + id)).contains("\"status\":\"PENDING\"");
+    }
+
+    @Test
+    void cancelOrder_withRedisDown_returns200AndCancelsInDatabase() throws Exception {
+        String customer = newCustomer();
+        String id = createOrderFor(customer);
+        doThrow(new QueryTimeoutException("redis down")).when(redis).delete(anyString());
+
+        mockMvc.perform(post("/orders/" + id + "/cancel").with(as(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        verify(redis).delete("order:" + id);
+        assertThat(orders.findById(UUID.fromString(id)).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    @Test
     void listOrders_returnsCustomerOrdersNewestFirstWithPageMetadata() throws Exception {
         String customer = newCustomer();
         String first = createOrderFor(customer);
         createOrderFor(customer);
         String last = createOrderFor(customer);
-        createOrderFor(newCustomer()); // outro cliente: não deve aparecer
+        createOrderFor(newCustomer());
 
         mockMvc.perform(get("/orders").with(as(customer)).param("size", "2"))
                 .andExpect(status().isOk())

@@ -2,6 +2,9 @@ package dev.paulo.orders_service.order.listener;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 
 import dev.paulo.orders_service.TestcontainersConfiguration;
 import dev.paulo.orders_service.inbox.repository.ProcessedEventRepository;
@@ -23,9 +26,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -58,7 +63,7 @@ class PaymentEventsListenerTest {
     @Autowired
     private JsonMapper jsonMapper;
 
-    @Autowired
+    @MockitoSpyBean
     private StringRedisTemplate redis;
 
     @Test
@@ -81,6 +86,19 @@ class PaymentEventsListenerTest {
 
         await().atMost(TIMEOUT).until(() -> !redis.hasKey("order:" + orderId));
         assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    void on_paymentSucceededWithRedisDown_marksOrderPaid() throws Exception {
+        UUID orderId = pendingOrder();
+        UUID eventId = UUID.randomUUID();
+        doThrow(new QueryTimeoutException("redis down")).when(redis).delete(anyString());
+
+        send(orderId, succeeded(eventId, orderId));
+
+        await().atMost(TIMEOUT).untilAsserted(() -> verify(redis).delete("order:" + orderId));
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
+        assertThat(processedEvents.existsById(eventId)).isTrue();
     }
 
     @Test
