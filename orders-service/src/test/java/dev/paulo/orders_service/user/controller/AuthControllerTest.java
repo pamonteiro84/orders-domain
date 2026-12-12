@@ -112,6 +112,14 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.title").value("Invalid request"));
     }
 
+    @Test
+    void login_withEmailLongerThan255_returns400() throws Exception {
+        login("a".repeat(251) + "@x.pt", "segredo123")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid request"))
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+    }
+
     private String randomEmail() {
         return "ana-" + UUID.randomUUID() + "@x.pt";
     }
@@ -124,8 +132,13 @@ class AuthControllerTest {
     }
 
     private ResultActions login(String email, String password) throws Exception {
-        return mockMvc.perform(
-                post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+        return mockMvc.perform(post("/auth/login")
+                .with(request -> {
+                    request.setRemoteAddr(UUID.randomUUID().toString());
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
                     { "email": "%s", "password": "%s" }
                     """.formatted(email, password)));
     }

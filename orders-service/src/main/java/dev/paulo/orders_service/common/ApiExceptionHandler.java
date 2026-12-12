@@ -4,6 +4,7 @@ import dev.paulo.orders_service.order.exception.InvalidOrderTransitionException;
 import dev.paulo.orders_service.order.exception.OrderNotFoundException;
 import dev.paulo.orders_service.order.exception.ProductNotFoundException;
 import dev.paulo.orders_service.user.exception.InvalidCredentialsException;
+import dev.paulo.orders_service.user.exception.TooManyLoginAttemptsException;
 import dev.paulo.orders_service.user.exception.UserAlreadyExistsException;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -116,5 +117,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setDetail(null);
         }
         return response;
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    ResponseEntity<ProblemDetail> handle(TooManyLoginAttemptsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.TOO_MANY_REQUESTS);
+        problem.setTitle("Too many login attempts");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(
+                        HttpHeaders.RETRY_AFTER,
+                        String.valueOf(ex.getRetryAfter().toSeconds()))
+                .body(problem);
     }
 }

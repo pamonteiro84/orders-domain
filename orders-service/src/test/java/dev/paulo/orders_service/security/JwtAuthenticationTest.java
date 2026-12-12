@@ -141,6 +141,10 @@ class JwtAuthenticationTest {
                 .andExpect(status().isCreated());
 
         String body = mockMvc.perform(post("/auth/login")
+                        .with(request -> {
+                            request.setRemoteAddr(UUID.randomUUID().toString());
+                            return request;
+                        })
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(credentials))
                 .andExpect(status().isOk())

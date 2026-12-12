@@ -4,7 +4,9 @@ import dev.paulo.orders_service.user.dto.LoginRequest;
 import dev.paulo.orders_service.user.dto.RegisterUserRequest;
 import dev.paulo.orders_service.user.dto.TokenResponse;
 import dev.paulo.orders_service.user.dto.UserResponse;
+import dev.paulo.orders_service.user.ratelimit.LoginRateLimiter;
 import dev.paulo.orders_service.user.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService auth;
+    private final LoginRateLimiter rateLimiter;
 
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, LoginRateLimiter rateLimiter) {
         this.auth = auth;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
@@ -30,7 +34,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        rateLimiter.check(http.getRemoteAddr(), request.email());
         return auth.login(request);
     }
 }
