@@ -42,7 +42,7 @@ public class LoginRateLimiter {
         }
 
         if (attempts > MAX_ATTEMPTS) {
-            throw new TooManyLoginAttemptsException(Duration.ofSeconds((Math.max(secondsLeft, 1))));
+            throw new TooManyLoginAttemptsException(Duration.ofSeconds(Math.max(secondsLeft, 1)));
         }
     }
 }

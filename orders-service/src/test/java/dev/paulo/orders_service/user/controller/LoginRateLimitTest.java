@@ -1,9 +1,12 @@
 package dev.paulo.orders_service.user.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -123,19 +126,35 @@ class LoginRateLimitTest {
     }
 
     @Test
-    void login_whenBlocked_doesNotExtendWindow() throws Exception {
+    void login_afterWindowExpires_returns200() throws Exception {
         String ip = randomIp();
+        String email = registeredEmail();
         String key = "login:ip:" + ip;
-        redis.opsForValue().set(key, "5", Duration.ofSeconds(10));
+        redis.opsForValue().set(key, "5", Duration.ofSeconds(2));
 
-        String retryAfter = login(ip, randomEmail(), WRONG_PASSWORD)
+        String retryAfter = login(ip, email, PASSWORD)
                 .andExpect(status().isTooManyRequests())
                 .andReturn()
                 .getResponse()
                 .getHeader(HttpHeaders.RETRY_AFTER);
+        assertThat(Long.parseLong(retryAfter)).isBetween(1L, 2L);
 
-        assertThat(Long.parseLong(retryAfter)).isBetween(1L, 10L);
-        assertThat(redis.getExpire(key)).isBetween(1L, 10L);
+        await().atMost(Duration.ofSeconds(5)).until(() -> !redis.hasKey(key));
+
+        login(ip, email, PASSWORD).andExpect(status().isOk());
+        assertThat(redis.opsForValue().get(key)).isEqualTo("1");
+    }
+
+    @Test
+    void login_whenKeyExpiresBeforeTtlIsRead_returnsRetryAfterOfOneSecond() throws Exception {
+        String ip = randomIp();
+        String key = "login:ip:" + ip;
+        redis.opsForValue().set(key, "5", Duration.ofMinutes(1));
+        doReturn(-2L).when(redis).getExpire(key);
+
+        login(ip, randomEmail(), WRONG_PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"));
     }
 
     @Test

@@ -44,6 +44,16 @@ class AuthControllerTest {
     }
 
     @Test
+    void register_withEmailLongerThan255_returns400() throws Exception {
+        String domain = ("b".repeat(63) + ".").repeat(3) + "pt";
+
+        register("a".repeat(64) + "@" + domain)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid request"))
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+    }
+
+    @Test
     void register_withExistingEmail_returns409() throws Exception {
         String email = randomEmail();
 
@@ -110,14 +120,6 @@ class AuthControllerTest {
         login(randomEmail(), " ")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Invalid request"));
-    }
-
-    @Test
-    void login_withEmailLongerThan255_returns400() throws Exception {
-        login("a".repeat(251) + "@x.pt", "segredo123")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Invalid request"))
-                .andExpect(jsonPath("$.errors[0].field").value("email"));
     }
 
     private String randomEmail() {
