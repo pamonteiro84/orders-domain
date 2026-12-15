@@ -43,6 +43,11 @@ management:
     redis:
       enabled: false
 
+logging:
+  structured:
+    format:
+      console: ecs
+
 server:
   port: 8081
 

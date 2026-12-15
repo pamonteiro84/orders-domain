@@ -12,8 +12,6 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate.format_sql: true
   data:
     redis:
       host: localhost
@@ -38,6 +36,9 @@ jwt:
 logging:
   level:
     "[org.hibernate.SQL]": debug
+  structured:
+    format:
+      console: ecs
 
 management:
   endpoints:
