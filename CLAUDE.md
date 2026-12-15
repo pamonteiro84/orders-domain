@@ -10,6 +10,8 @@ Two services that only talk through Kafka. Each has its own Postgres 16 and Flyw
 
 - `orders-service` (:8080): auth (JWT), products, orders. Redis: read cache, login attempt limit.
 - `payments-service` (:8081): payments, local `orders_view`. Redis: `Idempotency-Key`.
+- Both expose `/actuator/health` and `/actuator/prometheus` without a JWT; other actuator endpoints
+  are not exposed.
 
 Request flow: HTTP → Controller → Service → Repository → DB. Transition rules live in the domain
 (`Order.cancel()`), not in the controller.
@@ -60,4 +62,5 @@ layer. `inbox/` and `outbox/` are infrastructure and know nothing about the doma
 
 ## At the end of a task
 
-If the task changed files, propose running the `log-session` skill.
+If the task changed files, propose running the `log-session` skill. If it changed something
+`README.md` or this file describes, run `update-readme` or `update-claude-md`.

@@ -10,10 +10,11 @@ Prices are always taken from the catalog on the server, never from the client. T
 `payments-service` takes payments for those orders through a simulated provider, with safe retries
 backed by Redis. The two services talk through Kafka events, published through a transactional
 outbox: new and cancelled orders reach `payments-service`, and payment results reach
-`orders-service`, which marks the order as paid.
+`orders-service`, which marks the order as paid. Both services expose metrics (HTTP requests,
+Kafka consumers and producers, database connection pool) in Prometheus format.
 
 **Stack:** Java 21, Spring Boot 4, Spring Data JPA (Hibernate), PostgreSQL 16, Redis 7, Apache
-Kafka 4, Flyway, Testcontainers, Gradle.
+Kafka 4, Flyway, Micrometer, Testcontainers, Gradle.
 
 ## Roadmap
 
@@ -61,6 +62,10 @@ Other targets:
 | `make db-reset`     | Stops the infrastructure containers and **deletes** the local data |
 
 Health checks: `curl localhost:8080/actuator/health` and `curl localhost:8081/actuator/health`
+
+Metrics: `curl localhost:8080/actuator/prometheus` and `curl localhost:8081/actuator/prometheus`.
+Both endpoints are open without a token, as a Prometheus server would read them; the other actuator
+endpoints are not exposed.
 
 ## API
 
@@ -248,8 +253,8 @@ and `instance`, plus the data needed to act on it:
 
 Unit tests cover the domain rules (`Order`) and the services with Mockito. Integration tests run
 the full HTTP → database flow with MockMvc against a real Postgres started by Testcontainers, which
-also starts a real Kafka for both services and a real Redis for `payments-service`. Event tests
-send and read real Kafka messages and wait for the result with Awaitility.
+also starts a real Kafka and a real Redis for both services. Event tests send and read real Kafka
+messages and wait for the result with Awaitility.
 
 GitHub Actions runs build, lint/format (Spotless, Checkstyle) and tests on every push and pull
 request.
