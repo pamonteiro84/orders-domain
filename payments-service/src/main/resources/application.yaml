@@ -6,7 +6,7 @@ spring:
       enabled: true
   datasource:
     url: jdbc:postgresql://localhost:${PAYMENTS_DB_PORT:5434}/${PAYMENTS_DB_NAME:payments}
-    username: ${ORDERS_DB_USERNAME}
+    username: ${PAYMENTS_DB_USERNAME}
     password: ${PAYMENTS_DB_PASSWORD}
   jpa:
     open-in-view: false

@@ -11,10 +11,11 @@ Prices are always taken from the catalog on the server, never from the client. T
 backed by Redis. The two services talk through Kafka events, published through a transactional
 outbox: new and cancelled orders reach `payments-service`, and payment results reach
 `orders-service`, which marks the order as paid. Both services expose metrics (HTTP requests,
-Kafka consumers and producers, database connection pool) in Prometheus format.
+Kafka consumers and producers, database connection pool) in Prometheus format, propagate traces
+through Kafka and write logs as JSON tagged with the trace id.
 
 **Stack:** Java 21, Spring Boot 4, Spring Data JPA (Hibernate), PostgreSQL 16, Redis 7, Apache
-Kafka 4, Flyway, Micrometer, Testcontainers, Gradle.
+Kafka 4, Flyway, Micrometer, OpenTelemetry, Testcontainers, Gradle.
 
 ## Roadmap
 
@@ -33,7 +34,7 @@ successful payment). A paid or cancelled order cannot change again.
 Requirements: Java 21, Docker and OpenSSL.
 
 ```bash
-cp .env.example .env   # then fill in ORDERS_DB_USERNAME, ORDERS_DB_PASSWORD and PAYMENTS_DB_PASSWORD
+cp .env.example .env   # then fill in the *_DB_USERNAME and *_DB_PASSWORD of both databases
 
 # RSA key pair that signs and verifies the JWTs; keys/ is ignored by git
 mkdir -p keys
@@ -66,6 +67,11 @@ Health checks: `curl localhost:8080/actuator/health` and `curl localhost:8081/ac
 Metrics: `curl localhost:8080/actuator/prometheus` and `curl localhost:8081/actuator/prometheus`.
 Both endpoints are open without a token, as a Prometheus server would read them; the other actuator
 endpoints are not exposed.
+
+Logs: every line is a JSON object in the [ECS](https://www.elastic.co/guide/en/ecs/current/index.html)
+format, with `log.level`, `service.name`, `traceId` and `spanId`. The trace context travels in the
+Kafka message headers, so the log lines of the relay that publishes an event and of the listener in
+the other service share the same `traceId`.
 
 ## API
 
@@ -227,7 +233,8 @@ and `instance`, plus the data needed to act on it:
 - **Transactional outbox.** Neither service calls Kafka inside a request. The event is saved to
   `outbox_events` in the same transaction as the order or payment, so either both are saved or
   neither is. A scheduled relay publishes pending rows, waits for Kafka's acknowledgement and only
-  then marks them as published; a failed send is retried on the next run.
+  then marks them as published; a failed send is retried on the next run. The relay runs in its own
+  trace, so a trace links the relay to the consumer but not to the original HTTP request.
 - **One topic per service, keyed by order id.** Order events go to the `orders` topic and payment
   events to the `payments` topic, both with the order id as the key. All events of an order land in
   the same partition and are consumed in order: a `cancelled` is never applied before its `created`.
