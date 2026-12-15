@@ -1,58 +1,63 @@
 # orders-domain
 
-Plataforma de encomendas e pagamentos para aprendizagem (Rust → Java/Spring). As instruções de como
-trabalhar com o Paulo estão no `claude.local.md`; este ficheiro só tem factos do repositório.
+Orders and payments platform built for learning (Rust → Java/Spring). How to work with Paulo is in
+`claude.local.md`; this file only holds facts about the repository.
 
-## Arquitetura
+## Architecture
 
-- `orders-service` (:8080): auth (JWT), produtos, encomendas, cache de leitura em Redis.
-- `payments-service` (:8081): pagamentos com Idempotency-Key em Redis e uma `orders_view` local.
-- Cada serviço tem o seu Postgres 16 e migrações Flyway em `src/main/resources/db/migration/`.
-- Fluxo de um pedido: HTTP → Controller → Service → Repository → BD. As regras de transição ficam
-  no domínio (`Order.cancel()`, `Order.markPaid()`), não no controller.
-- Entre serviços só há eventos Kafka, com outbox (o evento é gravado na mesma transação e um relay
-  publica-o) e inbox (`processed_events` para deduplicar). Tópico `orders`: `order.created.v1`,
-  `order.cancelled.v1`. Tópico `payments`: `payment.succeeded.v1`, `payment.failed.v1`,
-  `payment.orphaned.v1`. Falhas permanentes vão para `<tópico>-dlt`.
-- Pacotes por módulo (`order/`, `product/`, `user/`, `payment/`, `order_view/`), cada um com
-  `controller`, `service`, `domain`, `repository`, `dto`, `listener`, conforme precisa. `inbox/` e
-  `outbox/` são infraestrutura e não conhecem o domínio.
+Two services that only talk through Kafka. Each has its own Postgres 16 and Flyway migrations
+(`src/main/resources/db/migration/`).
 
-## Comandos
+- `orders-service` (:8080): auth (JWT), products, orders. Redis: read cache, login attempt limit.
+- `payments-service` (:8081): payments, local `orders_view`. Redis: `Idempotency-Key`.
 
-- `make ci`: build, lint e testes, os mesmos passos do CI.
-- `make lint`: Spotless e Checkstyle. `make format`: aplica o Spotless.
-- `make test`: todos os testes. Precisa de Docker (OrbStack), por causa do Testcontainers.
-- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) e os dois serviços. `make run-orders` ou
-  `make run-payments` para um só. `make stop` para os parar.
-- Um teste: `./gradlew :orders-service:test --tests '*OrderControllerTest'`.
-- CI (`.github/workflows/ci.yml`): um job por serviço com `./gradlew :<serviço>:build`, em cada
-  push e PR para o `main`. Os commits vão direto para o `main`, com a skill `pre-commit` antes.
+Request flow: HTTP → Controller → Service → Repository → DB. Transition rules live in the domain
+(`Order.cancel()`), not in the controller.
 
-## Convenções
+Events are sent through an outbox and deduplicated by an inbox (`processed_events`):
 
-- Java 21, Spring Boot 4.1.2, Palantir Java Format (Spotless), Checkstyle com `maxWarnings = 0`.
-- Sem comentários no código, nos testes nem na configuração.
-- DTOs são `record`. Exceções de domínio são mapeadas no `@RestControllerAdvice` para `ProblemDetail`.
-- Testes: domínio sem Spring, services com Mockito, HTTP → BD com MockMvc e Testcontainers. Nomes
-  `metodo_condicao_resultado`, AssertJ, `jsonPath` nos testes de integração, dinheiro com
-  `isEqualByComparingTo`. Nunca só o happy path: erros, input inválido, limites, dono, transições
-  proibidas, repetição, concorrência e eventos. O detalhe está na skill `write-tests`.
+- Topic `orders`: `order.created.v1`, `order.cancelled.v1`, `payment.orphaned.v1`.
+- Topic `payments`: `payment.succeeded.v1`, `payment.failed.v1`.
+- Permanent failures: `<topic>-dlt`.
 
-## Regras críticas
+Packages are split by module (`order/`, `product/`, `user/`, `payment/`, `order_view/`), then by
+layer. `inbox/` and `outbox/` are infrastructure and know nothing about the domain.
 
-- Nunca editar uma migração Flyway já versionada: cria uma `V<n+1>__...sql` nova. Imposto por hook
-  em `.claude/settings.json`.
-- Commit e push são feitos pelo Paulo. Propõe os comandos, não os corras. Imposto por `deny` e por
-  hook em `.claude/settings.json`.
+## Commands
 
-## Onde estão as coisas
+- `make ci`: build, lint and tests, the same steps as CI.
+- `make lint`: Spotless and Checkstyle. `make format`: applies Spotless.
+- `make test`: all tests. Needs Docker (OrbStack), because of Testcontainers.
+- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and both services. `make run-orders` or
+  `make run-payments` for just one. `make stop` to stop them.
+- A single test: `./gradlew :orders-service:test --tests '*OrderControllerTest'`.
+- CI (`.github/workflows/ci.yml`): one job per service with `./gradlew :<service>:build`, on every
+  push and PR to `main`. Commits go straight to `main`, after the `pre-commit` skill.
 
-- `plan.md`: milestones, tasks e lista fechada de cada milestone (local, no `.gitignore`).
-- `decisoes.md`: decisões e conceitos explicados (local, no `.gitignore`).
-- `.claude/session-log.md`: registo de sessões (local, no `.gitignore`).
-- `.claude/skills/`, `.claude/agents/reviewer.md` e `.claude/hooks/`.
+## Conventions
 
-## No fim de uma tarefa
+- Java 21, Spring Boot 4.1.2, Palantir Java Format (Spotless), Checkstyle with `maxWarnings = 0`.
+- No comments in code, tests or configuration.
+- DTOs are `record`s. Domain exceptions are mapped to `ProblemDetail` in the `@RestControllerAdvice`.
+- Tests: domain without Spring, services with Mockito, HTTP → DB with MockMvc and Testcontainers.
+  Names follow `method_condition_result`, AssertJ, `jsonPath` in integration tests, money with
+  `isEqualByComparingTo`. Never only the happy path: errors, invalid input, limits, ownership,
+  forbidden transitions, repetition, concurrency and events. Details are in the `write-tests` skill.
 
-Se a tarefa alterou ficheiros, propõe correr a skill `log-session`.
+## Critical rules
+
+- Never edit a Flyway migration that is already versioned: create a new `V<n+1>__...sql`. Enforced
+  by a hook in `.claude/settings.json`.
+- Paulo does the commits and pushes. Propose the commands, do not run them. Enforced by `deny` and a
+  hook in `.claude/settings.json`.
+
+## Where things are
+
+- `plan.md`: milestones, tasks and the closed list of each milestone (local, in `.gitignore`).
+- `decisoes.md`: decisions and concepts explained (local, in `.gitignore`).
+- `.claude/session-log.md`: session log (local, in `.gitignore`).
+- `.claude/skills/`, `.claude/agents/reviewer.md` and `.claude/hooks/`.
+
+## At the end of a task
+
+If the task changed files, propose running the `log-session` skill.

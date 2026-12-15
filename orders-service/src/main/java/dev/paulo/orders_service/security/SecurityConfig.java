@@ -17,12 +17,13 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthErrorHandler errors) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/auth/**", "/actuator/health")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/products")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
+                .authorizeHttpRequests(
+                        auth -> auth.requestMatchers("/auth/**", "/actuator/health", "/actuator/prometheus")
+                                .permitAll()
+                                .requestMatchers(HttpMethod.GET, "/products")
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors));
