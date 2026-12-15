@@ -3,15 +3,19 @@ package dev.paulo.orders_service.order.listener;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import dev.paulo.orders_service.TestcontainersConfiguration;
 import dev.paulo.orders_service.inbox.repository.ProcessedEventRepository;
+import dev.paulo.orders_service.order.cache.OrderCache;
 import dev.paulo.orders_service.order.domain.Order;
 import dev.paulo.orders_service.order.domain.OrderStatus;
 import dev.paulo.orders_service.order.event.PaymentOrphanedEvent;
 import dev.paulo.orders_service.order.repository.OrderRepository;
+import dev.paulo.orders_service.order.service.OrderService;
 import dev.paulo.orders_service.outbox.domain.OutboxEvent;
 import dev.paulo.orders_service.outbox.repository.OutboxEventRepository;
 import dev.paulo.orders_service.user.domain.User;
@@ -20,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.junit.jupiter.api.Test;
@@ -63,8 +68,14 @@ class PaymentEventsListenerTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @Autowired
+    private OrderService orderService;
+
     @MockitoSpyBean
     private StringRedisTemplate redis;
+
+    @MockitoSpyBean
+    private OrderCache cache;
 
     @Test
     void on_paymentSucceeded_marksPendingOrderPaid() throws Exception {
@@ -143,6 +154,28 @@ class PaymentEventsListenerTest {
         JsonNode payload = jsonMapper.readTree(orphaned.get(0).getPayload());
         assertThat(payload.get("paymentId").asString()).isEqualTo(paymentId.toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("39.99");
+    }
+
+    @Test
+    void on_orderCancelledWhileApplyingPayment_retriesAndPublishesPaymentOrphaned() throws Exception {
+        UUID customer = newCustomer();
+        UUID orderId = orders.save(new Order(customer)).getId();
+        UUID eventId = UUID.randomUUID();
+        doAnswer(invocation -> {
+                    CompletableFuture.runAsync(() -> orderService.cancel(customer, orderId))
+                            .get(10, TimeUnit.SECONDS);
+                    return invocation.callRealMethod();
+                })
+                .doCallRealMethod()
+                .when(cache)
+                .evictAfterCommit(orderId);
+
+        send(orderId, succeeded(eventId, orderId));
+        await().atMost(TIMEOUT).until(() -> processedEvents.existsById(eventId));
+
+        verify(cache, times(2)).evictAfterCommit(orderId);
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(orphanedEventsFor(orderId)).hasSize(1);
     }
 
     @Test

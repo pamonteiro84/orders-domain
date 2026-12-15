@@ -160,6 +160,20 @@ class OrderControllerTest {
     }
 
     @Test
+    void createOrder_withNullItem_returns400() throws Exception {
+        String body = """
+                { "items": [ null ] }
+                """;
+
+        mockMvc.perform(post("/orders")
+                        .with(as(newCustomer()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid request"));
+    }
+
+    @Test
     void createOrder_writesOrderCreatedEventToOutbox() throws Exception {
         String customer = newCustomer();
         String id = createOrderFor(customer);
