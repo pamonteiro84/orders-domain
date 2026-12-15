@@ -41,8 +41,14 @@ mkdir -p keys
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/private.pem
 openssl pkey -in keys/private.pem -pubout -out keys/public.pem
 
-make run               # starts Postgres, Redis and Kafka (Docker Compose), orders-service on :8080 and payments-service on :8081
+make run               # Postgres, Redis and Kafka in Docker Compose; both services on the host with Gradle
+make up                # everything in Docker Compose, with both services built into images
 ```
+
+Both modes serve `orders-service` on `:8080` and `payments-service` on `:8081`. `make run` is the
+everyday mode: code changes need only a restart, and a debugger attaches directly. `make up` runs the
+system as it would be deployed, each service in its own container. Each mode stops the other before
+it starts.
 
 Kafka UI runs on `localhost:8085`, to browse the `orders` and `payments` topics and their messages.
 
@@ -58,9 +64,9 @@ Other targets:
 | `make ci`           | Build, lint/format check and tests, same as CI          |
 | `make lint`         | Only the lint/format check (Spotless, Checkstyle)       |
 | `make format`       | Applies the code formatter (Spotless)                   |
-| `make stop`         | Stops the apps running on :8080 and :8081               |
-| `make db-down`      | Stops the infrastructure containers, keeps the data     |
-| `make db-reset`     | Stops the infrastructure containers and **deletes** the local data |
+| `make stop`         | Stops the services started by `make run`                |
+| `make db-down`      | Stops all containers, keeps the data                    |
+| `make db-reset`     | Stops all containers and **deletes** the local data     |
 
 Health checks: `curl localhost:8080/actuator/health` and `curl localhost:8081/actuator/health`
 

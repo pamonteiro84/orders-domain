@@ -30,8 +30,10 @@ layer. `inbox/` and `outbox/` are infrastructure and know nothing about the doma
 - `make ci`: build, lint and tests, the same steps as CI.
 - `make lint`: Spotless and Checkstyle. `make format`: applies Spotless.
 - `make test`: all tests. Needs Docker (OrbStack), because of Testcontainers.
-- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and both services. `make run-orders` or
-  `make run-payments` for just one. `make stop` to stop them.
+- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and both services with `bootRun` on the host.
+  `make run-orders` or `make run-payments` for just one. `make stop` kills only their `java` processes.
+- `make up`: everything in Compose; the services are built from `<service>/Dockerfile` under the
+  `app` profile. Each mode stops the other first. `make db-down` stops all containers.
 - A single test: `./gradlew :orders-service:test --tests '*OrderControllerTest'`.
 - CI (`.github/workflows/ci.yml`): one job per service with `./gradlew :<service>:build`, on every
   push and PR to `main`. Commits go straight to `main`, after the `pre-commit` skill.

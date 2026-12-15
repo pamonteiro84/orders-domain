@@ -1,0 +1,16 @@
+.git
+.gradle
+**/build
+.env
+keys
+.idea
+bruno
+.claude
+CLAUDE.md
+CLAUDE.local.md
+plan.md
+decisoes.md
+explicacoes
+test.log
+README.md
+HELP.md

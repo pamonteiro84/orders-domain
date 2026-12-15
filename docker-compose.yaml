@@ -74,6 +74,57 @@ services:
       kafka:
           condition: service_healthy
 
+  orders-service:
+    build:
+      context: .
+      dockerfile: orders-service/Dockerfile
+    profiles: [app]
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-orders:5432/${ORDERS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${ORDERS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${ORDERS_DB_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PRIVATE_KEY: file:/keys/private.pem
+      JWT_PUBLIC_KEY: file:/keys/public.pem
+    volumes:
+      - ./keys:/keys:ro
+    depends_on:
+      postgres-orders:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  payments-service:
+    build:
+      context: .
+      dockerfile: payments-service/Dockerfile
+    profiles: [app]
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-payments:5432/${PAYMENTS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${PAYMENTS_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENTS_DB_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PUBLIC_KEY: file:/keys/public.pem
+    volumes:
+      - ./keys:/keys:ro
+    depends_on:
+      postgres-payments:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 volumes:
   postgres-orders-data:
   postgres-payments-data:
