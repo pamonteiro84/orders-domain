@@ -12,6 +12,8 @@ Two services that only talk through Kafka. Each has its own Postgres 16 and Flyw
 - `payments-service` (:8081): payments, local `orders_view`. Redis: `Idempotency-Key`.
 - Both expose `/actuator/health` and `/actuator/prometheus` without a JWT; other actuator endpoints
   are not exposed.
+- `lgtm` (`grafana/otel-lgtm`, Grafana on :3000, `app` profile only): scrapes both services by
+  Compose name (`observability/prometheus.yaml`) and receives OTLP traces.
 
 Request flow: HTTP → Controller → Service → Repository → DB. Transition rules live in the domain
 (`Order.cancel()`), not in the controller.
@@ -33,7 +35,7 @@ layer. `inbox/` and `outbox/` are infrastructure and know nothing about the doma
 - `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and both services with `bootRun` on the host.
   `make run-orders` or `make run-payments` for just one. `make stop` kills only their `java` processes.
 - `make up`: everything in Compose; the services are built from `<service>/Dockerfile` under the
-  `app` profile. Each mode stops the other first. `make db-down` stops all containers.
+  `app` profile, together with `lgtm`. Each mode stops the other first. `make db-down` stops all containers.
 - A single test: `./gradlew :orders-service:test --tests '*OrderControllerTest'`.
 - CI (`.github/workflows/ci.yml`): one job per service with `./gradlew :<service>:build`, on every
   push and PR to `main`. Commits go straight to `main`, after the `pre-commit` skill.

@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s
+otlp:
+  promote_resource_attributes:
+    - service.name
+scrape_configs:
+  - job_name: orders-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["orders-service:8080"]
+  - job_name: payments-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payments-service:8081"]

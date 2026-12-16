@@ -17,6 +17,30 @@ through Kafka and write logs as JSON tagged with the trace id.
 **Stack:** Java 21, Spring Boot 4, Spring Data JPA (Hibernate), PostgreSQL 16, Redis 7, Apache
 Kafka 4, Flyway, Micrometer, OpenTelemetry, Testcontainers, Gradle.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    client([Client]) -->|HTTP + JWT| orders[orders-service :8080]
+    client -->|HTTP + JWT| payments[payments-service :8081]
+    orders --- pgo[(Postgres orders)]
+    payments --- pgp[(Postgres payments)]
+    orders --- redis[(Redis)]
+    payments --- redis
+    orders -->|outbox: orders topic| kafka{{Kafka}}
+    kafka -->|order.created / order.cancelled| payments
+    payments -->|outbox: payments topic| kafka
+    kafka -->|payment.succeeded / payment.failed| orders
+    lgtm[Grafana LGTM :3000] -.->|scrapes /actuator/prometheus| orders
+    lgtm -.-> payments
+    orders -.->|OTLP traces| lgtm
+    payments -.->|OTLP traces| lgtm
+```
+
+The services never call each other: every change of state crosses Kafka as an event, written to an
+outbox table in the same transaction as the change and deduplicated on the other side by an inbox.
+Each service owns its database; `payments-service` keeps its own copy of the orders it needs.
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -51,6 +75,10 @@ system as it would be deployed, each service in its own container. Each mode sto
 it starts.
 
 Kafka UI runs on `localhost:8085`, to browse the `orders` and `payments` topics and their messages.
+
+With `make up`, Grafana runs on `localhost:3000` (`grafana/otel-lgtm`, no login), with Prometheus
+scraping both services by their Compose names and Tempo receiving their traces over OTLP. With
+`make run` there is no Grafana: the services run on the host, outside the Compose network.
 
 The keys under each service's `src/test/resources/test-keys/` are used only by the tests.
 

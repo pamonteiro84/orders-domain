@@ -90,8 +90,15 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       JWT_PRIVATE_KEY: file:/keys/private.pem
       JWT_PUBLIC_KEY: file:/keys/public.pem
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
     volumes:
       - ./keys:/keys:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
     depends_on:
       postgres-orders:
         condition: service_healthy
@@ -115,8 +122,15 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       JWT_PUBLIC_KEY: file:/keys/public.pem
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
     volumes:
       - ./keys:/keys:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
     depends_on:
       postgres-payments:
         condition: service_healthy
@@ -124,6 +138,14 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+
+  lgtm:
+    image: grafana/otel-lgtm:0.43.0
+    profiles: [app]
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
 
 volumes:
   postgres-orders-data:
