@@ -1,4 +1,4 @@
-.PHONY: docker db-up db-down db-reset build lint format fix test ci run run-orders run-payments up stop clean clean-all
+.PHONY: docker db-up db-down db-reset build lint format fix test ci run run-orders run-payments run-assistant up stop clean clean-all
 
 -include .env
 export
@@ -7,7 +7,7 @@ docker:
 	@docker info >/dev/null 2>&1 || orb start
 
 db-up: docker
-	docker compose --profile app stop orders-service payments-service
+	docker compose --profile app stop orders-service payments-service assistant-service
 	docker compose up -d --wait
 
 db-down: docker
@@ -40,14 +40,17 @@ run-orders: db-up
 run-payments: db-up
 	./gradlew :payments-service:bootRun --no-daemon
 
+run-assistant: db-up
+	./gradlew :assistant-service:bootRun --no-daemon
+
 run: db-up
-	$(MAKE) -j2 run-orders run-payments
+	$(MAKE) -j3 run-orders run-payments run-assistant
 
 up: docker stop
 	docker compose --profile app up -d --build --wait
 
 stop:
-	@for port in 8080 8081; do \
+	@for port in 8080 8081 8082; do \
 		pid=$$(lsof -a -c java -tiTCP:$$port -sTCP:LISTEN); \
 		if [ -n "$$pid" ]; then kill $$pid && echo "stopped $$port ($$pid)"; else echo "nothing on $$port"; fi; \
 	done

@@ -12,3 +12,7 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["payments-service:8081"]
+  - job_name: assistant-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["assistant-service:8082"]

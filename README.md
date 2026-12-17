@@ -4,7 +4,7 @@ An orders and payments platform, built in phases. The end goal is two services t
 events (`orders-service` and `payments-service`) and an AI assistant for the support team that
 looks up the real state of the system and answers questions about store policies.
 
-**Current state (phase 2 in progress):** the `orders-service`, an API where customers register, log
+**Current state (phase 3 in progress):** the `orders-service`, an API where customers register, log
 in with a JWT and create, read, list and cancel their own orders against a small product catalog.
 Prices are always taken from the catalog on the server, never from the client. The
 `payments-service` takes payments for those orders through a simulated provider, with safe retries
@@ -12,7 +12,9 @@ backed by Redis. The two services talk through Kafka events, published through a
 outbox: new and cancelled orders reach `payments-service`, and payment results reach
 `orders-service`, which marks the order as paid. Both services expose metrics (HTTP requests,
 Kafka consumers and producers, database connection pool) in Prometheus format, propagate traces
-through Kafka and write logs as JSON tagged with the trace id.
+through Kafka and write logs as JSON tagged with the trace id. A third service, `assistant-service`,
+has started: for now it only validates the JWTs issued by `orders-service` and exposes health and
+metrics; the assistant itself is not built yet.
 
 **Stack:** Java 21, Spring Boot 4, Spring Data JPA (Hibernate), PostgreSQL 16, Redis 7, Apache
 Kafka 4, Flyway, Micrometer, OpenTelemetry, Testcontainers, Gradle.
@@ -23,6 +25,7 @@ Kafka 4, Flyway, Micrometer, OpenTelemetry, Testcontainers, Gradle.
 flowchart LR
     client([Client]) -->|HTTP + JWT| orders[orders-service :8080]
     client -->|HTTP + JWT| payments[payments-service :8081]
+    client -->|HTTP + JWT| assistant[assistant-service :8082]
     orders --- pgo[(Postgres orders)]
     payments --- pgp[(Postgres payments)]
     orders --- redis[(Redis)]
@@ -33,8 +36,10 @@ flowchart LR
     kafka -->|payment.succeeded / payment.failed| orders
     lgtm[Grafana LGTM :3000] -.->|scrapes /actuator/prometheus| orders
     lgtm -.-> payments
+    lgtm -.-> assistant
     orders -.->|OTLP traces| lgtm
     payments -.->|OTLP traces| lgtm
+    assistant -.->|OTLP traces| lgtm
 ```
 
 The services never call each other: every change of state crosses Kafka as an event, written to an
@@ -58,18 +63,19 @@ successful payment). A paid or cancelled order cannot change again.
 Requirements: Java 21, Docker and OpenSSL.
 
 ```bash
-cp .env.example .env   # then fill in the *_DB_USERNAME and *_DB_PASSWORD of both databases
+cp .env.example .env   # then fill in the *_DB_USERNAME and *_DB_PASSWORD of both databases and ANTHROPIC_API_KEY
 
 # RSA key pair that signs and verifies the JWTs; keys/ is ignored by git
 mkdir -p keys
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/private.pem
 openssl pkey -in keys/private.pem -pubout -out keys/public.pem
 
-make run               # Postgres, Redis and Kafka in Docker Compose; both services on the host with Gradle
-make up                # everything in Docker Compose, with both services built into images
+make run               # Postgres, Redis and Kafka in Docker Compose; the three services on the host with Gradle
+make up                # everything in Docker Compose, with the three services built into images
 ```
 
-Both modes serve `orders-service` on `:8080` and `payments-service` on `:8081`. `make run` is the
+Both modes serve `orders-service` on `:8080`, `payments-service` on `:8081` and `assistant-service`
+on `:8082`. `make run` is the
 everyday mode: code changes need only a restart, and a debugger attaches directly. `make up` runs the
 system as it would be deployed, each service in its own container. Each mode stops the other before
 it starts.
@@ -77,7 +83,7 @@ it starts.
 Kafka UI runs on `localhost:8085`, to browse the `orders` and `payments` topics and their messages.
 
 With `make up`, Grafana runs on `localhost:3000` (`grafana/otel-lgtm`, no login), with Prometheus
-scraping both services by their Compose names and Tempo receiving their traces over OTLP. With
+scraping the three services by their Compose names and Tempo receiving their traces over OTLP. With
 `make run` there is no Grafana: the services run on the host, outside the Compose network.
 
 The keys under each service's `src/test/resources/test-keys/` are used only by the tests.
@@ -88,6 +94,7 @@ Other targets:
 |---------------------|---------------------------------------------------------|
 | `make run-orders`   | Starts the infrastructure and only `orders-service`     |
 | `make run-payments` | Starts the infrastructure and only `payments-service`   |
+| `make run-assistant`| Starts the infrastructure and only `assistant-service`  |
 | `make test`         | Runs all tests (Postgres, Redis and Kafka via Testcontainers) |
 | `make ci`           | Build, lint/format check and tests, same as CI          |
 | `make lint`         | Only the lint/format check (Spotless, Checkstyle)       |
@@ -96,10 +103,10 @@ Other targets:
 | `make db-down`      | Stops all containers, keeps the data                    |
 | `make db-reset`     | Stops all containers and **deletes** the local data     |
 
-Health checks: `curl localhost:8080/actuator/health` and `curl localhost:8081/actuator/health`
+Health checks: `curl localhost:<port>/actuator/health` on `:8080`, `:8081` or `:8082`
 
-Metrics: `curl localhost:8080/actuator/prometheus` and `curl localhost:8081/actuator/prometheus`.
-Both endpoints are open without a token, as a Prometheus server would read them; the other actuator
+Metrics: `curl localhost:<port>/actuator/prometheus` on `:8080`, `:8081` or `:8082`. These endpoints
+are open without a token, as a Prometheus server would read them; the other actuator
 endpoints are not exposed.
 
 Logs: every line is a JSON object in the [ECS](https://www.elastic.co/guide/en/ecs/current/index.html)

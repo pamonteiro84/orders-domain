@@ -139,6 +139,26 @@ services:
       kafka:
         condition: service_healthy
 
+  assistant-service:
+    build:
+      context: .
+      dockerfile: assistant-service/Dockerfile
+    profiles: [app]
+    ports:
+      - "8082:8082"
+    environment:
+      JWT_PUBLIC_KEY: file:/keys/public.pem
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+    volumes:
+      - ./keys:/keys:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "localhost:8082/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
   lgtm:
     image: grafana/otel-lgtm:0.43.0
     profiles: [app]

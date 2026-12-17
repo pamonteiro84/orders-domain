@@ -5,14 +5,16 @@ Orders and payments platform built for learning (Rust → Java/Spring). How to w
 
 ## Architecture
 
-Two services that only talk through Kafka. Each has its own Postgres 16 and Flyway migrations
-(`src/main/resources/db/migration/`).
+Three services. `orders-service` and `payments-service` only talk through Kafka; each has its own
+Postgres 16 and Flyway migrations (`src/main/resources/db/migration/`).
 
 - `orders-service` (:8080): auth (JWT), products, orders. Redis: read cache, login attempt limit.
 - `payments-service` (:8081): payments, local `orders_view`. Redis: `Idempotency-Key`.
-- Both expose `/actuator/health` and `/actuator/prometheus` without a JWT; other actuator endpoints
+- `assistant-service` (:8082): LLM assistant (M3). JWT resource server only; no database, Redis or
+  Kafka yet.
+- All three expose `/actuator/health` and `/actuator/prometheus` without a JWT; other actuator endpoints
   are not exposed.
-- `lgtm` (`grafana/otel-lgtm`, Grafana on :3000, `app` profile only): scrapes both services by
+- `lgtm` (`grafana/otel-lgtm`, Grafana on :3000, `app` profile only): scrapes the three services by
   Compose name (`observability/prometheus.yaml`) and receives OTLP traces.
 
 Request flow: HTTP → Controller → Service → Repository → DB. Transition rules live in the domain
@@ -32,8 +34,8 @@ layer. `inbox/` and `outbox/` are infrastructure and know nothing about the doma
 - `make ci`: build, lint and tests, the same steps as CI.
 - `make lint`: Spotless and Checkstyle. `make format`: applies Spotless.
 - `make test`: all tests. Needs Docker (OrbStack), because of Testcontainers.
-- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and both services with `bootRun` on the host.
-  `make run-orders` or `make run-payments` for just one. `make stop` kills only their `java` processes.
+- `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and the three services with `bootRun` on the host.
+  `make run-orders`, `make run-payments` or `make run-assistant` for just one. `make stop` kills only their `java` processes.
 - `make up`: everything in Compose; the services are built from `<service>/Dockerfile` under the
   `app` profile, together with `lgtm`. Each mode stops the other first. `make db-down` stops all containers.
 - A single test: `./gradlew :orders-service:test --tests '*OrderControllerTest'`.
