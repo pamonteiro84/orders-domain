@@ -2,6 +2,7 @@ HELP.md
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/skills/update-decisoes/
+.claude/skills/update-explicacoes/
 .claude/session-log.md
 plan.md
 .gradle

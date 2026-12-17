@@ -46,8 +46,8 @@ Each service owns its database; `payments-service` keeps its own copy of the ord
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 1. Orders | `orders-service` + Postgres: orders, catalog, cancellation, consistent errors, CI | Done |
-| 2. Production | JWT auth, `payments-service`, Kafka with the outbox pattern, Redis (idempotency, rate limiting, cache), observability | In progress |
-| 3. AI | Support assistant with tool use, RAG with pgvector, MCP server, evals in CI | Planned |
+| 2. Production | JWT auth, `payments-service`, Kafka with the outbox pattern, Redis (idempotency, rate limiting, cache), observability | Done |
+| 3. AI | Support assistant with tool use, RAG with pgvector, MCP server, evals in CI | In progress |
 | 4. Launch | Deploy or recorded demo, documentation, architecture decision records | Planned |
 
 Order lifecycle: `PENDING` → `CANCELLED` (phase 1) or `PENDING` → `PAID` (phase 2, after a
@@ -289,6 +289,16 @@ and `instance`, plus the data needed to act on it:
   instead of silently overwriting the first.
 - **No N+1 when reading an order.** Items are loaded in the same query with `@EntityGraph`, and
   entities are converted to DTOs inside the transaction (`open-in-view: false`).
+- **Claude API over plain HTTP, not the SDK (phase 3).** The assistant calls the Messages API with
+  Spring's `RestClient` and its own records. The official Java SDK is a good choice, and the right
+  default for most projects: typed content blocks, retries on `429`/`529`, timeouts and typed
+  errors come built in. It is left out here on purpose: this is a learning project, so it uses a
+  client of its own, and writing the calls by hand shows the protocol as it is (content blocks,
+  `stop_reason`, `tool_use` and `tool_result`, `usage`); it adds no dependency next to Spring
+  Boot's own HTTP client and Jackson;
+  and records that hold only the fields the project uses are easier to put behind an interface of
+  its own. The cost is code the SDK would provide: the polymorphic JSON of content blocks, retries
+  with backoff, and keeping the records in step with the API.
 
 ## Tests and CI
 
