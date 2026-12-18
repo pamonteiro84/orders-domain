@@ -1,4 +1,4 @@
-package dev.paulo.assistant_service.anthropic;
+package dev.paulo.assistant_service.anthropic.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
