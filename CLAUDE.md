@@ -10,8 +10,8 @@ Postgres 16 and Flyway migrations (`src/main/resources/db/migration/`).
 
 - `orders-service` (:8080): auth (JWT), products, orders. Redis: read cache, login attempt limit.
 - `payments-service` (:8081): payments, local `orders_view`. Redis: `Idempotency-Key`.
-- `assistant-service` (:8082): LLM assistant (M3). JWT resource server only; no database, Redis or
-  Kafka yet.
+- `assistant-service` (:8082): LLM assistant (M3). JWT resource server; calls the Claude Messages API
+  over HTTP (`ANTHROPIC_API_KEY`), without the SDK. No database, Redis or Kafka yet.
 - All three expose `/actuator/health` and `/actuator/prometheus` without a JWT; other actuator endpoints
   are not exposed.
 - `lgtm` (`grafana/otel-lgtm`, Grafana on :3000, `app` profile only): scrapes the three services by
@@ -27,7 +27,9 @@ Events are sent through an outbox and deduplicated by an inbox (`processed_event
 - Permanent failures: `<topic>-dlt`.
 
 Packages are split by module (`order/`, `product/`, `user/`, `payment/`, `order_view/`), then by
-layer. `inbox/` and `outbox/` are infrastructure and know nothing about the domain.
+layer. `inbox/` and `outbox/` are infrastructure and know nothing about the domain. In
+`assistant-service`, `llm/` holds the provider-neutral `LlmClient`; `anthropic/` implements it and its
+DTOs never leave that package.
 
 ## Commands
 

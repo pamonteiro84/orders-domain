@@ -37,7 +37,9 @@ public class AnthropicClient implements LlmClient {
                     .body(request)
                     .retrieve()
                     .body(MessagesResponse.class);
+
             return toReply(response);
+
         } catch (RestClientException ex) {
             throw new LlmException("Anthropic call failed", ex);
         }

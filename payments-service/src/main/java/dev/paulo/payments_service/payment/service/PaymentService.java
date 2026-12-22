@@ -13,6 +13,7 @@ import dev.paulo.payments_service.payment.exception.OrderNotFoundException;
 import dev.paulo.payments_service.payment.exception.OrderNotPayableException;
 import dev.paulo.payments_service.payment.provider.PaymentProvider;
 import dev.paulo.payments_service.payment.repository.PaymentRepository;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,5 +63,12 @@ public class PaymentService {
         }
 
         return PaymentResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentResponse> findByOrder(UUID customerId, UUID orderId) {
+        return payments.findByCustomerIdAndOrderIdOrderByCreatedAtAsc(customerId, orderId).stream()
+                .map(PaymentResponse::from)
+                .toList();
     }
 }

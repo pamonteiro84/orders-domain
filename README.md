@@ -13,8 +13,9 @@ outbox: new and cancelled orders reach `payments-service`, and payment results r
 `orders-service`, which marks the order as paid. Both services expose metrics (HTTP requests,
 Kafka consumers and producers, database connection pool) in Prometheus format, propagate traces
 through Kafka and write logs as JSON tagged with the trace id. A third service, `assistant-service`,
-has started: for now it only validates the JWTs issued by `orders-service` and exposes health and
-metrics; the assistant itself is not built yet.
+has started: it validates the JWTs issued by `orders-service`, exposes health and metrics, and has
+its own client for the Claude Messages API. Its endpoint and the tools it will use to read orders and
+payments are not built yet.
 
 **Stack:** Java 21, Spring Boot 4, Spring Data JPA (Hibernate), PostgreSQL 16, Redis 7, Apache
 Kafka 4, Flyway, Micrometer, OpenTelemetry, Testcontainers, Gradle.
@@ -75,9 +76,9 @@ make up                # everything in Docker Compose, with the three services b
 ```
 
 Both modes serve `orders-service` on `:8080`, `payments-service` on `:8081` and `assistant-service`
-on `:8082`. `make run` is the
-everyday mode: code changes need only a restart, and a debugger attaches directly. `make up` runs the
-system as it would be deployed, each service in its own container. Each mode stops the other before
+on `:8082`. `make run` is the everyday mode: code changes need only a restart, and a debugger
+attaches directly. `make up` runs the system as it would be deployed, each service in its own
+container. Each mode stops the other before
 it starts.
 
 Kafka UI runs on `localhost:8085`, to browse the `orders` and `payments` topics and their messages.
@@ -233,6 +234,17 @@ attempt. It is scoped to the customer in the token:
 
 The stored response is kept for 24 hours. A request that fails, such as a `404`, frees the key so
 it can be retried.
+
+### List the payments of an order
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" 'localhost:8081/payments?orderId={id}'
+```
+
+`200 OK` with every payment attempt of the order, oldest first, in the same shape as above. This is
+how a customer tells an order still waiting for payment from one whose payment `FAILED`, since both
+stay `PENDING`, and sees a `REFUND_NEEDED`. Another customer's order returns `[]`, the same as an
+order with no payments, so the response does not reveal that it exists.
 
 ## Errors
 

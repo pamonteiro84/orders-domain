@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -316,6 +317,52 @@ class PaymentControllerTest {
         assertThat(paymentsOf(order)).isEqualTo(1);
     }
 
+    @Test
+    void list_failedThenSucceeded_returnsBothInOrder() throws Exception {
+        UUID order = pendingOrder(customer);
+        doReturn(PaymentStatus.FAILED).doCallRealMethod().when(provider).charge(eq(order), any(), any());
+        pay(customer, "k1", order).andExpect(status().isCreated());
+        pay(customer, "k2", order).andExpect(status().isCreated());
+
+        list(customer, order)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].orderId").value(order.toString()))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[1].status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$[1].amount").value(39.99));
+    }
+
+    @Test
+    void list_orderOfAnotherCustomer_returnsEmpty() throws Exception {
+        UUID order = pendingOrder(customer);
+        pay(customer, "k1", order).andExpect(status().isCreated());
+
+        list(UUID.randomUUID(), order)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void list_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/payments").param("orderId", UUID.randomUUID().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void list_invalidOrderId_returns400() throws Exception {
+        mockMvc.perform(get("/payments").param("orderId", "abc").with(as(customer)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void list_missingOrderId_returns400() throws Exception {
+        mockMvc.perform(get("/payments").with(as(customer)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
     private boolean someoneWaitsForRowLock() {
         Integer waiting = jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class);
         return waiting != null && waiting > 0;
@@ -330,6 +377,11 @@ class PaymentControllerTest {
 
     private ResultActions pay(UUID customerId, String key, UUID orderId) throws Exception {
         return mockMvc.perform(request(customerId, orderId).header("Idempotency-Key", key));
+    }
+
+    private ResultActions list(UUID customerId, UUID orderId) throws Exception {
+        return mockMvc.perform(
+                get("/payments").param("orderId", orderId.toString()).with(as(customerId)));
     }
 
     private int statusOf(UUID customerId, String key, UUID orderId) throws Exception {
