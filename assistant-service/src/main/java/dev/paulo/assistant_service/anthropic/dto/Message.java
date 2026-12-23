@@ -1,3 +1,5 @@
 package dev.paulo.assistant_service.anthropic.dto;
 
-public record Message(String role, String content) {}
+import java.util.List;
+
+public record Message(String role, List<ContentBlock> content) {}

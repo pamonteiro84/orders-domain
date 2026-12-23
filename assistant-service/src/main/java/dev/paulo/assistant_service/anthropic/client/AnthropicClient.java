@@ -27,8 +27,11 @@ public class AnthropicClient implements LlmClient {
 
     @Override
     public LlmReply ask(String question) {
-        MessagesRequest request =
-                new MessagesRequest(properties.model(), properties.maxTokens(), List.of(new Message("user", question)));
+        MessagesRequest request = new MessagesRequest(
+                properties.model(),
+                properties.maxTokens(),
+                List.of(),
+                List.of(new Message("user", List.of(new ContentBlock.TextBlock(question)))));
 
         try {
             MessagesResponse response = restClient

@@ -55,7 +55,10 @@ class AnthropicClientTest {
                 .andExpect(jsonPath("$.max_tokens").value(50))
                 .andExpect(jsonPath("$.messages.length()").value(1))
                 .andExpect(jsonPath("$.messages[0].role").value("user"))
-                .andExpect(jsonPath("$.messages[0].content").value(QUESTION))
+                .andExpect(jsonPath("$.messages[0].content.length()").value(1))
+                .andExpect(jsonPath("$.messages[0].content[0].type").value("text"))
+                .andExpect(jsonPath("$.messages[0].content[0].text").value(QUESTION))
+                .andExpect(jsonPath("$.tools").doesNotExist())
                 .andRespond(withSuccess("""
                         {
                           "id": "msg_1",
