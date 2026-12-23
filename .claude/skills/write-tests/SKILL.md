@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: "Writes tests in orders-service or payments-service following the project's conventions (domain without Spring, service with Mockito, controller with MockMvc and Testcontainers). Use only when the user explicitly asks to write or create tests (for example 'escreve testes', 'cria os testes') or requests /write-tests."
+description: "Writes tests in orders-service, payments-service or assistant-service following the project's conventions (domain without Spring, service with Mockito, controller with MockMvc and Testcontainers, external API client with MockRestServiceServer). Use only when the user explicitly asks to write or create tests (for example 'escreve testes', 'cria os testes') or requests /write-tests."
 ---
 
 # Write tests
@@ -18,9 +18,10 @@ them. A DB rule, such as a unique index, is proved through the endpoint that tri
 
 Start at the lowest level that can prove the behaviour. If the user names no level, start with unit
 tests. Paths are relative to `<service>/src/test/java/dev/paulo/<service_package>/`, where
-`<service>` is `orders-service` or `payments-service` and `<service_package>` is `orders_service` or
-`payments_service`. `<module>` is the module under test: `order`, `product` or `user` in
-orders-service, `payment` or `order_view` in payments-service.
+`<service>` is `orders-service`, `payments-service` or `assistant-service` and `<service_package>` is
+`orders_service`, `payments_service` or `assistant_service`. `<module>` is the module under test:
+`order`, `product` or `user` in orders-service, `payment` or `order_view` in payments-service,
+`anthropic` or `llm` in assistant-service.
 
 - **Domain rule** (such as `Order.cancel()`): `<module>/domain/<Class>Test.java`. No Spring and no
   mocks, just `new Order(...)`.
@@ -30,6 +31,11 @@ orders-service, `payment` or `order_view` in payments-service.
 - **HTTP → DB path:** `<module>/controller/<Class>Test.java`, with `@SpringBootTest`,
   `@AutoConfigureMockMvc` and `@Import(TestcontainersConfiguration.class)`. Use it for status codes,
   JSON, `ProblemDetail` errors and persistence.
+- **External API client** (such as `AnthropicClient`): `<module>/client/<Class>Test.java`, with
+  `@RestClientTest(components = <Class>.class)`, the client's configuration in `properties` and
+  `MockRestServiceServer`. Check the request body the client sends with `jsonPath` matchers, because
+  a wrong JSON field name only fails against the real API, and check the mapping of each response
+  into the provider-neutral types. No real network calls.
 
 ## What to cover
 
@@ -47,6 +53,9 @@ each of these that applies:
 - **Concurrency:** two requests or a request and an event at the same time, when the code locks or
   relies on a unique index.
 - **Events:** the event is published when it should be, and not published when the operation fails.
+- **External APIs:** every error status the client maps, a connection failure, a response with
+  missing fields, and unknown values the provider may add later (a new block `type` or
+  `stop_reason`), which must not break the client.
 
 In the reply, list the cases you covered and any you left out, with the reason.
 
