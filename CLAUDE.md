@@ -48,6 +48,8 @@ DTOs never leave that package.
 
 - Java 21, Spring Boot 4.1.2, Palantir Java Format (Spotless), Checkstyle with `maxWarnings = 0`.
 - No comments in code, tests or configuration.
+- YAGNI: only code that the current task or a test uses. DRY is about rules, not lines: extract on the
+  third repetition.
 - DTOs are `record`s. Domain exceptions are mapped to `ProblemDetail` in the `@RestControllerAdvice`.
 - Tests: domain without Spring, services with Mockito, HTTP → DB with MockMvc and Testcontainers,
   external API clients with `@RestClientTest` and `MockRestServiceServer`. Names follow `method_condition_result`, AssertJ, `jsonPath` in integration tests, money with

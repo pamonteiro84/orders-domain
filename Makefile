@@ -30,7 +30,7 @@ fix:
 	@git status --short
 
 test: docker
-	./gradlew test --rerun
+	./gradlew cleanTest test
 
 ci: build lint test
 
