@@ -149,6 +149,7 @@ services:
     environment:
       JWT_PUBLIC_KEY: file:/keys/public.pem
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ORDERS_BASE_URL: http://orders-service:8080
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
     volumes:
       - ./keys:/keys:ro
