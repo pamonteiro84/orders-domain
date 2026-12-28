@@ -1,11 +1,11 @@
 package dev.paulo.assistant_service.assistant.tool;
 
-import dev.paulo.assistant_service.llm.dto.LlmTool;
+import dev.paulo.assistant_service.llm.dto.LlmToolDefinition;
 import java.util.Map;
 
 public interface Tool {
 
-    LlmTool definition();
+    LlmToolDefinition definition();
 
     String execute(Map<String, Object> input, ToolContext context);
 }

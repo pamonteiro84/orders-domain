@@ -14,7 +14,7 @@ import dev.paulo.assistant_service.anthropic.config.AnthropicConfig;
 import dev.paulo.assistant_service.llm.dto.LlmContent;
 import dev.paulo.assistant_service.llm.dto.LlmMessage;
 import dev.paulo.assistant_service.llm.dto.LlmReply;
-import dev.paulo.assistant_service.llm.dto.LlmTool;
+import dev.paulo.assistant_service.llm.dto.LlmToolDefinition;
 import dev.paulo.assistant_service.llm.exception.LlmException;
 import java.io.IOException;
 import java.util.List;
@@ -93,7 +93,7 @@ class AnthropicClientTest {
 
     @Test
     void chat_toolsAndToolHistory_sendsToolDefinitionsAndToolBlocks() {
-        LlmTool tool = new LlmTool(
+        LlmToolDefinition tool = new LlmToolDefinition(
                 "get_my_orders", "Lists the customer's orders", Map.of("type", "object", "properties", Map.of()));
         List<LlmMessage> messages = List.of(
                 new LlmMessage(LlmMessage.Role.USER, List.of(new LlmContent.Text(QUESTION))),

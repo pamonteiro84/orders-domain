@@ -10,7 +10,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import dev.paulo.assistant_service.assistant.config.OrdersClientConfig;
-import dev.paulo.assistant_service.llm.dto.LlmTool;
+import dev.paulo.assistant_service.llm.dto.LlmToolDefinition;
 import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -116,7 +116,7 @@ class GetMyOrdersToolTest {
 
     @Test
     void definition_always_hasNameEmptySchemaAndPageSizeInDescription() {
-        LlmTool definition = tool.definition();
+        LlmToolDefinition definition = tool.definition();
 
         assertThat(definition.name()).isEqualTo("get_my_orders");
         assertThat(definition.inputSchema()).isEqualTo(Map.of("type", "object", "properties", Map.of()));

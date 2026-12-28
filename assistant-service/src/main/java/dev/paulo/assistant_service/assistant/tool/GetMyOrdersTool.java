@@ -1,6 +1,6 @@
 package dev.paulo.assistant_service.assistant.tool;
 
-import dev.paulo.assistant_service.llm.dto.LlmTool;
+import dev.paulo.assistant_service.llm.dto.LlmToolDefinition;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +22,8 @@ public class GetMyOrdersTool implements Tool {
 
     private static final Map<String, Object> INPUT_SCHEMA = Map.of("type", "object", "properties", Map.of());
 
-    private static final LlmTool DEFINITION = new LlmTool("get_my_orders", DESCRIPTION, INPUT_SCHEMA);
+    private static final LlmToolDefinition DEFINITION =
+            new LlmToolDefinition("get_my_orders", DESCRIPTION, INPUT_SCHEMA);
 
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
@@ -33,7 +34,7 @@ public class GetMyOrdersTool implements Tool {
     }
 
     @Override
-    public LlmTool definition() {
+    public LlmToolDefinition definition() {
         return DEFINITION;
     }
 

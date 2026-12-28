@@ -1,16 +1,16 @@
 package dev.paulo.assistant_service.anthropic.client;
 
 import dev.paulo.assistant_service.anthropic.config.AnthropicProperties;
-import dev.paulo.assistant_service.anthropic.dto.ContentBlock;
-import dev.paulo.assistant_service.anthropic.dto.Message;
-import dev.paulo.assistant_service.anthropic.dto.MessagesRequest;
-import dev.paulo.assistant_service.anthropic.dto.MessagesResponse;
-import dev.paulo.assistant_service.anthropic.dto.ToolDefinition;
+import dev.paulo.assistant_service.anthropic.dto.AnthropicContent;
+import dev.paulo.assistant_service.anthropic.dto.AnthropicMessage;
+import dev.paulo.assistant_service.anthropic.dto.AnthropicRequest;
+import dev.paulo.assistant_service.anthropic.dto.AnthropicResponse;
+import dev.paulo.assistant_service.anthropic.dto.AnthropicToolDefinition;
 import dev.paulo.assistant_service.llm.client.LlmClient;
 import dev.paulo.assistant_service.llm.dto.LlmContent;
 import dev.paulo.assistant_service.llm.dto.LlmMessage;
 import dev.paulo.assistant_service.llm.dto.LlmReply;
-import dev.paulo.assistant_service.llm.dto.LlmTool;
+import dev.paulo.assistant_service.llm.dto.LlmToolDefinition;
 import dev.paulo.assistant_service.llm.exception.LlmException;
 import java.util.List;
 import java.util.stream.Stream;
@@ -30,20 +30,20 @@ public class AnthropicClient implements LlmClient {
     }
 
     @Override
-    public LlmReply chat(List<LlmMessage> messages, List<LlmTool> tools) {
-        MessagesRequest request = new MessagesRequest(
+    public LlmReply chat(List<LlmMessage> messages, List<LlmToolDefinition> tools) {
+        AnthropicRequest request = new AnthropicRequest(
                 properties.model(),
                 properties.maxTokens(),
                 tools.stream().map(this::toDefinition).toList(),
                 messages.stream().map(this::toMessage).toList());
 
         try {
-            MessagesResponse response = restClient
+            AnthropicResponse response = restClient
                     .post()
                     .uri("/v1/messages")
                     .body(request)
                     .retrieve()
-                    .body(MessagesResponse.class);
+                    .body(AnthropicResponse.class);
 
             return toReply(response);
 
@@ -52,30 +52,32 @@ public class AnthropicClient implements LlmClient {
         }
     }
 
-    private ToolDefinition toDefinition(LlmTool tool) {
-        return new ToolDefinition(tool.name(), tool.description(), tool.inputSchema());
+    private AnthropicToolDefinition toDefinition(LlmToolDefinition tool) {
+        return new AnthropicToolDefinition(tool.name(), tool.description(), tool.inputSchema());
     }
 
-    private Message toMessage(LlmMessage message) {
+    private AnthropicMessage toMessage(LlmMessage message) {
         String role = switch (message.role()) {
             case USER -> "user";
             case ASSISTANT -> "assistant";
         };
 
-        return new Message(role, message.content().stream().map(this::toBlock).toList());
+        return new AnthropicMessage(
+                role, message.content().stream().map(this::toBlock).toList());
     }
 
-    private ContentBlock toBlock(LlmContent content) {
+    private AnthropicContent toBlock(LlmContent content) {
         return switch (content) {
-            case LlmContent.Text text -> new ContentBlock.TextBlock(text.text());
+            case LlmContent.Text text -> new AnthropicContent.TextBlock(text.text());
             case LlmContent.ToolCall toolCall ->
-                new ContentBlock.ToolUseBlock(toolCall.id(), toolCall.name(), toolCall.input());
+                new AnthropicContent.ToolUseBlock(toolCall.id(), toolCall.name(), toolCall.input());
             case LlmContent.ToolResult toolResult ->
-                new ContentBlock.ToolResultBlock(toolResult.toolCallId(), toolResult.content(), toolResult.isError());
+                new AnthropicContent.ToolResultBlock(
+                        toolResult.toolCallId(), toolResult.content(), toolResult.isError());
         };
     }
 
-    private LlmReply toReply(MessagesResponse response) {
+    private LlmReply toReply(AnthropicResponse response) {
         if (response == null
                 || response.content() == null
                 || response.stopReason() == null
@@ -102,13 +104,13 @@ public class AnthropicClient implements LlmClient {
         };
     }
 
-    private Stream<LlmContent> toContent(ContentBlock block) {
+    private Stream<LlmContent> toContent(AnthropicContent block) {
         return switch (block) {
-            case ContentBlock.TextBlock text -> Stream.of(new LlmContent.Text(text.text()));
-            case ContentBlock.ToolUseBlock toolUse ->
+            case AnthropicContent.TextBlock text -> Stream.of(new LlmContent.Text(text.text()));
+            case AnthropicContent.ToolUseBlock toolUse ->
                 Stream.of(new LlmContent.ToolCall(toolUse.id(), toolUse.name(), toolUse.input()));
-            case ContentBlock.ToolResultBlock toolResult -> Stream.empty();
-            case ContentBlock.UnknownBlock unknown -> Stream.empty();
+            case AnthropicContent.ToolResultBlock toolResult -> Stream.empty();
+            case AnthropicContent.UnknownBlock unknown -> Stream.empty();
         };
     }
 }
