@@ -235,6 +235,15 @@ class AssistantServiceTest {
     }
 
     @Test
+    void answer_endTurnWithoutText_throwsLlmException() {
+        AssistantService service = withOrdersTool();
+        when(llmClient.chat(anyList(), anyList())).thenReturn(endTurn());
+
+        assertThatThrownBy(() -> service.answer(QUESTION, CONTEXT)).isInstanceOf(LlmException.class);
+        verify(ordersTool, never()).execute(any(), any());
+    }
+
+    @Test
     void answer_toolUseEveryIteration_throwsAfterFiveCalls() {
         AssistantService service = withOrdersTool();
         when(llmClient.chat(anyList(), anyList())).thenReturn(toolUse(ORDERS_CALL));

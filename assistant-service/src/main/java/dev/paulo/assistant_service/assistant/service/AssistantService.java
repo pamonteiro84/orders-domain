@@ -45,7 +45,11 @@ public class AssistantService {
         for (int i = 0; i < MAX_ITERATIONS; i++) {
             LlmReply reply = llmClient.chat(List.copyOf(messages), definitions);
             if (reply.stopReason() == StopReason.END_TURN) {
-                return text(reply);
+                String text = text(reply);
+                if (text.isBlank()) {
+                    throw new LlmException("End turn without text");
+                }
+                return text;
             }
             if (reply.stopReason() != StopReason.TOOL_USE) {
                 throw new LlmException("Unexpected stop reason: " + reply.stopReason());

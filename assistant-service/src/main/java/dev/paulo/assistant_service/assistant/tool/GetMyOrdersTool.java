@@ -18,7 +18,8 @@ public class GetMyOrdersTool implements Tool {
             Returns the %d most recent orders of the authenticated customer, newest first. \
             Each order has id, status (PENDING, PAID, CANCELLED), totalAmount and createdAt. \
             Use it for questions about the customer's orders or to find an order id. \
-            It does not include items or the cancellation reason.""".formatted(PAGE_SIZE);
+            It does not include items or the cancellation reason; \
+            call get_my_order_by_id for the items of one order.""".formatted(PAGE_SIZE);
 
     private static final Map<String, Object> INPUT_SCHEMA = Map.of("type", "object", "properties", Map.of());
 

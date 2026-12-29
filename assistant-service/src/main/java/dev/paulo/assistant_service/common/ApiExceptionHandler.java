@@ -35,6 +35,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(LlmException.class)
+    ProblemDetail handle(LlmException ex) {
+        LOG.warn("LLM call failed", ex);
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_GATEWAY);
+        problem.setTitle("Assistant unavailable");
+        return problem;
+    }
+
+    @ExceptionHandler(ToolLoopLimitExceededException.class)
+    ProblemDetail handle(ToolLoopLimitExceededException ex) {
+        LOG.warn("Tool loop limit exceeded", ex);
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        problem.setTitle("Assistant could not answer");
+        return problem;
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail handle(Exception ex) {
         LOG.error("Unexpected error", ex);
@@ -51,21 +67,5 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setDetail(null);
         }
         return response;
-    }
-
-    @ExceptionHandler(LlmException.class)
-    ProblemDetail handle(LlmException ex) {
-        LOG.warn("LLM call failed", ex);
-        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_GATEWAY);
-        problem.setTitle("Assistant unavailable");
-        return problem;
-    }
-
-    @ExceptionHandler(ToolLoopLimitExceededException.class)
-    ProblemDetail handle(ToolLoopLimitExceededException ex) {
-        LOG.warn("Tool loop limit exceeded", ex);
-        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
-        problem.setTitle("Assistant could not answer");
-        return problem;
     }
 }
