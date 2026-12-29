@@ -1,5 +1,7 @@
 package dev.paulo.assistant_service.common;
 
+import dev.paulo.assistant_service.assistant.exception.ToolLoopLimitExceededException;
+import dev.paulo.assistant_service.llm.exception.LlmException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -49,5 +51,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setDetail(null);
         }
         return response;
+    }
+
+    @ExceptionHandler(LlmException.class)
+    ProblemDetail handle(LlmException ex) {
+        LOG.warn("LLM call failed", ex);
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_GATEWAY);
+        problem.setTitle("Assistant unavailable");
+        return problem;
+    }
+
+    @ExceptionHandler(ToolLoopLimitExceededException.class)
+    ProblemDetail handle(ToolLoopLimitExceededException ex) {
+        LOG.warn("Tool loop limit exceeded", ex);
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        problem.setTitle("Assistant could not answer");
+        return problem;
     }
 }
