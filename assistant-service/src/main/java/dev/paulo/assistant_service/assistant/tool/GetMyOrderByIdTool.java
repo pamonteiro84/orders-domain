@@ -19,7 +19,8 @@ public class GetMyOrderByIdTool implements Tool {
             The order has id, status (PENDING, PAID, CANCELLED), totalAmount, createdAt \
             and items (productId, quantity, unitPrice). \
             If you do not know the id, call get_my_orders first. \
-            It does not include the cancellation reason or payment details.""";
+            It does not include the cancellation reason or payment details; \
+            call get_my_payments for its payment attempts.""";
 
     private static final Map<String, Object> INPUT_SCHEMA = Map.of(
             "type",
@@ -61,7 +62,7 @@ public class GetMyOrderByIdTool implements Tool {
             OrderDetail order = restClient
                     .get()
                     .uri("/orders/{id}", orderId)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + context.token())
+                    .header(HttpHeaders.AUTHORIZATION, context.bearer())
                     .retrieve()
                     .body(OrderDetail.class);
 

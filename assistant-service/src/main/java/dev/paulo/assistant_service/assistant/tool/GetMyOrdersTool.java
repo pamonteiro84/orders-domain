@@ -44,7 +44,7 @@ public class GetMyOrdersTool implements Tool {
         OrdersPage page = restClient
                 .get()
                 .uri("/orders?size={size}", PAGE_SIZE)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + context.token())
+                .header(HttpHeaders.AUTHORIZATION, context.bearer())
                 .retrieve()
                 .body(OrdersPage.class);
 

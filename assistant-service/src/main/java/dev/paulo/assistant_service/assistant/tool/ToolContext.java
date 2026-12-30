@@ -8,6 +8,10 @@ public record ToolContext(String token) {
         }
     }
 
+    public String bearer() {
+        return "Bearer " + token;
+    }
+
     @Override
     public String toString() {
         return "ToolContext[token=***]";

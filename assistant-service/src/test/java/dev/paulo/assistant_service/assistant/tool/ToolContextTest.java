@@ -24,6 +24,13 @@ class ToolContextTest {
         assertThat(context.token()).isEqualTo("eyJ.secret.u1");
     }
 
+    @Test
+    void bearer_validToken_prefixesBearer() {
+        ToolContext context = new ToolContext("eyJ.secret.u1");
+
+        assertThat(context.bearer()).isEqualTo("Bearer eyJ.secret.u1");
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "\t"})
