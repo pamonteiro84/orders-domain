@@ -1,4 +1,4 @@
-.PHONY: docker db-up db-down db-reset build lint format fix test ci run run-orders run-payments run-assistant up stop clean clean-all
+.PHONY: docker db-up db-down db-reset build lint format fix test test-orders test-payments test-assistant ci run run-orders run-payments run-assistant up stop clean clean-all
 
 -include .env
 export
@@ -31,6 +31,15 @@ fix:
 
 test: docker
 	./gradlew cleanTest test
+
+test-orders: docker
+	./gradlew :orders-service:cleanTest :orders-service:test
+
+test-payments: docker
+	./gradlew :payments-service:cleanTest :payments-service:test
+
+test-assistant: docker
+	./gradlew :assistant-service:cleanTest :assistant-service:test
 
 ci: build lint test
 

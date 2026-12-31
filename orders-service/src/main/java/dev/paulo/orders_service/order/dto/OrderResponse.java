@@ -11,10 +11,10 @@ import java.util.UUID;
 public record OrderResponse(
         UUID id, UUID customerId, OrderStatus status, BigDecimal totalAmount, Instant createdAt, List<Item> items) {
 
-    public record Item(UUID productId, int quantity, BigDecimal unitPrice) {
+    public record Item(UUID productId, String productName, int quantity, BigDecimal unitPrice) {
 
         static Item from(OrderItem item) {
-            return new Item(item.getProductId(), item.getQuantity(), item.getUnitPrice());
+            return new Item(item.getProductId(), item.getProductName(), item.getQuantity(), item.getUnitPrice());
         }
     }
 

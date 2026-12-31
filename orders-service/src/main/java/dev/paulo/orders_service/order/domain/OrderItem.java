@@ -24,6 +24,9 @@ public class OrderItem {
     @Column(name = "product_id", nullable = false)
     private UUID productId;
 
+    @Column(name = "product_name", nullable = false, length = 200)
+    private String productName;
+
     @Column(nullable = false)
     private int quantity;
 
@@ -32,10 +35,11 @@ public class OrderItem {
 
     protected OrderItem() {}
 
-    OrderItem(Order order, UUID productId, int quantity, BigDecimal unitPrice) {
+    OrderItem(Order order, UUID productId, String productName, int quantity, BigDecimal unitPrice) {
         this.id = UUID.randomUUID();
         this.order = order;
         this.productId = productId;
+        this.productName = productName;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
     }
@@ -50,6 +54,10 @@ public class OrderItem {
 
     public UUID getProductId() {
         return productId;
+    }
+
+    public String getProductName() {
+        return productName;
     }
 
     public int getQuantity() {

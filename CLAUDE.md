@@ -55,12 +55,13 @@ DTOs never leave that package.
   external API clients with `@RestClientTest` and `MockRestServiceServer`. Names follow `method_condition_result`, AssertJ, `jsonPath` in integration tests, money with
   `isEqualByComparingTo`. Never only the happy path: errors, invalid input, limits, ownership,
   forbidden transitions, repetition, concurrency and events. Details are in the `write-tests` skill.
+- In all interactions and commit messages, be extremly concise and sacrifice grammar for the sake of concision.
 
 ## Critical rules
 
 - Never edit a Flyway migration that is already versioned: create a new `V<n+1>__...sql`. Enforced
   by a hook in `.claude/settings.json`.
-- Paulo does the commits and pushes. Propose the commands, do not run them. Enforced by `deny` and a
+- Never do the commits and pushes. Propose the commands, do not run them. Enforced by `deny` and a
   hook in `.claude/settings.json`.
 
 ## Where things are
@@ -74,3 +75,7 @@ DTOs never leave that package.
 
 If the task changed files, propose running the `log-session` skill. If it changed something
 `README.md` or this file describes, run `update-readme` or `update-claude-md`.
+
+## Plan
+
+At the end of each plan give me a list of unresolved questions to answer if any. make the questions extremly concise. Sacrifice grammar for the sake of concision.

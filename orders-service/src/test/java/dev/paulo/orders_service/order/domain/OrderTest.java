@@ -23,8 +23,8 @@ class OrderTest {
     void addItem_addsToItemsAndUpdatesTotal() {
         Order order = new Order(UUID.randomUUID());
 
-        order.addItem(UUID.randomUUID(), 2, new BigDecimal("39.99"));
-        order.addItem(UUID.randomUUID(), 1, new BigDecimal("39.90"));
+        order.addItem(UUID.randomUUID(), "adagio", 2, new BigDecimal("39.99"));
+        order.addItem(UUID.randomUUID(), "frappe", 1, new BigDecimal("39.90"));
 
         assertThat(order.getItems()).hasSize(2);
         assertThat(order.getTotalAmount()).isEqualByComparingTo("119.88");

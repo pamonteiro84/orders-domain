@@ -99,7 +99,7 @@ class OrderServiceTest {
     void get_cacheMiss_readsDatabaseAndCachesOrder() {
         UUID customer = UUID.randomUUID();
         Order order = new Order(customer);
-        order.addItem(UUID.randomUUID(), 2, new BigDecimal("39.99"));
+        order.addItem(UUID.randomUUID(), "adagio", 2, new BigDecimal("39.99"));
         when(orders.findWithItemsByIdAndCustomerId(order.getId(), customer)).thenReturn(Optional.of(order));
 
         OrderResponse response = service.get(customer, order.getId());
@@ -158,7 +158,7 @@ class OrderServiceTest {
     void cancel_pendingOrder_publishesOrderCancelledEvent() {
         UUID customer = UUID.randomUUID();
         Order order = new Order(customer);
-        order.addItem(UUID.randomUUID(), 1, new BigDecimal("39.99"));
+        order.addItem(UUID.randomUUID(), "adagio", 1, new BigDecimal("39.99"));
         when(orders.findWithItemsByIdAndCustomerId(order.getId(), customer)).thenReturn(Optional.of(order));
 
         OrderResponse response = service.cancel(customer, order.getId());
@@ -179,7 +179,7 @@ class OrderServiceTest {
     void cancel_alreadyCancelled_throwsAndPublishesNothing() {
         UUID customer = UUID.randomUUID();
         Order order = new Order(customer);
-        order.addItem(UUID.randomUUID(), 1, new BigDecimal("39.99"));
+        order.addItem(UUID.randomUUID(), "adagio", 1, new BigDecimal("39.99"));
         order.cancel();
         Instant cancelledAt = order.getUpdatedAt();
         when(orders.findWithItemsByIdAndCustomerId(order.getId(), customer)).thenReturn(Optional.of(order));

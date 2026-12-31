@@ -17,7 +17,7 @@ public class GetMyOrderByIdTool implements Tool {
     private static final String DESCRIPTION = """
             Returns one order of the authenticated customer by its id. \
             The order has id, status (PENDING, PAID, CANCELLED), totalAmount, createdAt \
-            and items (productId, quantity, unitPrice). \
+            and items (productId, productName, quantity, unitPrice). \
             If you do not know the id, call get_my_orders first. \
             It does not include the cancellation reason or payment details; \
             call get_my_payments for its payment attempts.""";
@@ -78,5 +78,5 @@ public class GetMyOrderByIdTool implements Tool {
 
     record OrderDetail(String id, String status, BigDecimal totalAmount, String createdAt, List<Item> items) {}
 
-    record Item(String productId, int quantity, BigDecimal unitPrice) {}
+    record Item(String productId, String productName, int quantity, BigDecimal unitPrice) {}
 }

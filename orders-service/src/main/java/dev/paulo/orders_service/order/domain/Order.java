@@ -85,8 +85,8 @@ public class Order {
         return Collections.unmodifiableList(items);
     }
 
-    public void addItem(UUID productId, int quantity, BigDecimal unitPrice) {
-        OrderItem item = new OrderItem(this, productId, quantity, unitPrice);
+    public void addItem(UUID productId, String productName, int quantity, BigDecimal unitPrice) {
+        OrderItem item = new OrderItem(this, productId, productName, quantity, unitPrice);
         items.add(item);
         totalAmount = totalAmount.add(item.subtotal());
     }

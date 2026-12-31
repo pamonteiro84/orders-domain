@@ -64,9 +64,10 @@ class GetMyOrderByIdToolTest {
         String result = tool.execute(INPUT, CONTEXT);
 
         assertThat(result)
-                .isEqualTo("{\"id\":\"" + ORDER_ID + "\",\"status\":\"PAID\",\"totalAmount\":79.98,"
-                        + "\"createdAt\":\"2026-12-20T10:00:00Z\",\"items\":[{\"productId\":"
-                        + "\"00000000-0000-0000-0000-000000000001\",\"quantity\":2,\"unitPrice\":39.99}]}");
+                .isEqualTo(
+                        "{\"id\":\"" + ORDER_ID + "\",\"status\":\"PAID\",\"totalAmount\":79.98,"
+                                + "\"createdAt\":\"2026-12-20T10:00:00Z\",\"items\":[{\"productId\":"
+                                + "\"00000000-0000-0000-0000-000000000001\",\"productName\":\"adagio\",\"quantity\":2,\"unitPrice\":39.99}]}");
     }
 
     @ParameterizedTest
@@ -125,7 +126,7 @@ class GetMyOrderByIdToolTest {
         return """
                 {"id": "%s", "customerId": "u1", "status": "PAID", "totalAmount": 79.98,
                  "createdAt": "2026-12-20T10:00:00Z",
-                 "items": [{"productId": "00000000-0000-0000-0000-000000000001", "quantity": 2, "unitPrice": 39.99}]}
+                 "items": [{"productId": "00000000-0000-0000-0000-000000000001", "productName": "adagio", "quantity": 2, "unitPrice": 39.99}]}
                 """.formatted(ORDER_ID);
     }
 }

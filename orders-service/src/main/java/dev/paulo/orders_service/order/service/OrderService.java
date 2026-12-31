@@ -57,7 +57,7 @@ public class OrderService {
             if (product == null) {
                 throw new ProductNotFoundException(item.productId());
             }
-            order.addItem(product.getId(), item.quantity(), product.getPrice());
+            order.addItem(product.getId(), product.getName(), item.quantity(), product.getPrice());
         }
 
         Order saved = orders.save(order);
