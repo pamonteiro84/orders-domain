@@ -35,7 +35,8 @@ DTOs never leave that package.
 
 - `make ci`: build, lint and tests, the same steps as CI.
 - `make lint`: Spotless and Checkstyle. `make format`: applies Spotless.
-- `make test`: all tests. Needs Docker (OrbStack), because of Testcontainers.
+- `make test`: all tests. Needs Docker (OrbStack), because of Testcontainers. `make test-orders`,
+  `make test-payments` or `make test-assistant` for just one service.
 - `make run`: Compose (Postgres, Redis, Kafka, Kafka UI) and the three services with `bootRun` on the host.
   `make run-orders`, `make run-payments` or `make run-assistant` for just one. `make stop` kills only their `java` processes.
 - `make up`: everything in Compose; the services are built from `<service>/Dockerfile` under the
